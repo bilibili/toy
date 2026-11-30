@@ -176,14 +176,6 @@ export function peekFeed(windowDays: number): StatsByToy | undefined {
   return readPersistedFeed(windowDays)?.data
 }
 
-/** How old the freshest cached window is, or undefined without a cache. */
-export function feedAge(windowDays: number): number | undefined {
-  const memory = cache.get(windowDays)
-  if (memory !== undefined && isFresh(memory.at, FEED_TTL_MS)) return Date.now() - memory.at
-  const persisted = readPersistedFeed(windowDays)
-  return persisted === undefined ? undefined : Date.now() - persisted.at
-}
-
 function readFeedToy(id: number, days: number): ToyStats | undefined {
   for (const windowDays of [...FEED_WINDOWS].sort((left, right) => left - right)) {
     if (windowDays < days) continue

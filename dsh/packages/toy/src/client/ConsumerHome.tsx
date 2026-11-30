@@ -20,7 +20,7 @@ export function ConsumerHome({
   onLogin,
 }: {
   readonly copy: Copy
-  readonly audience: Exclude<Audience, 'creator'>
+  readonly audience: 'anonymous' | 'visitor'
   readonly onLogin: () => void
 }): ReactNode {
   const anonymous = audience === 'anonymous'

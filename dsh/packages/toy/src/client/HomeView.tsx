@@ -162,6 +162,8 @@ export function HomeView({
   onStatsToy,
   onUpdateToy,
   onLogin,
+  accountError,
+  onRetryAccount,
   toysError,
   onRetryToys,
   onNavigate,
@@ -185,6 +187,8 @@ export function HomeView({
   /** The catalogue load failure, when the first `mylist` attempt failed. */
   readonly toysError?: Failure
   readonly onRetryToys?: () => void
+  readonly accountError?: Failure
+  readonly onRetryAccount?: () => void
   readonly onNavigate: (target: 'publish' | 'toys' | 'stats' | 'history' | 'notify' | 'forum' | 'support' | 'info') => void
 }): ReactNode {
   const [summary, setSummary] = useState<AccountSummary | undefined>(undefined)
@@ -257,6 +261,18 @@ export function HomeView({
   const showSkeleton = dash === undefined && (catalogueLoading || busy)
 
   if (audience === 'unknown') {
+    if (accountError !== undefined && account === undefined) {
+      return h(
+        'div',
+        { className: 'toy-home' },
+        h(
+          'section',
+          { className: 'toy-panel' },
+          h(FailureBanner, { failure: accountError, copy }),
+          h(Button, { size: 'sm', onClick: onRetryAccount }, h(Icon, { name: 'refresh' }), copy.refresh),
+        ),
+      )
+    }
     if (toysError !== undefined && toys === undefined) {
       return h(
         'div',

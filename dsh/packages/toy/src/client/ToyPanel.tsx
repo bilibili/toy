@@ -595,6 +595,8 @@ export function ToyPanel({ ns }: { readonly ns: ToyNamespace }): ReactNode {
                 onUpdateToy: startUpdate,
                 onLogin: () => void login(),
                 toysError,
+                accountError,
+                onRetryAccount: () => void loadAccount(),
                 onRetryToys: () => void loadToys(),
                 onNavigate: selectTab,
               }),
