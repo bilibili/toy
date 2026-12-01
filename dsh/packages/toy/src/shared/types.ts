@@ -271,7 +271,7 @@ export interface SkillActionResult {
 /** One creator notification as `toy notify --json` reports it. */
 export interface ToyNotification {
   readonly id: number
-  /** 1 achievements, 2 works and permissions, 3 events and announcements. */
+  /** Category number; names come from `NotifyFeed.categories`. */
   readonly category: number
   readonly origin?: number
   readonly templateCode?: string
@@ -289,4 +289,13 @@ export interface NotifyFeed {
   readonly newCount?: number
   readonly hasMore?: boolean
   readonly notificationUrl?: string
+  /** Category list from the server, in display order. Absent with CLI < toy/v0.6.8. */
+  readonly categories?: readonly NotifyCategory[]
+}
+
+/** One notification category as the server defines it. */
+export interface NotifyCategory {
+  readonly value: number
+  /** Chinese name from the server. */
+  readonly name: string
 }

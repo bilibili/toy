@@ -63,6 +63,23 @@ function normalizeActionUrl(value) {
   }
 }
 
+/**
+ * Server-defined notification categories, deduped by value and kept in the
+ * server's display order. Invalid entries are dropped rather than surfaced.
+ */
+function normalizeCategories(list) {
+  if (!Array.isArray(list)) return undefined
+  const seen = new Set()
+  const categories = []
+  for (const entry of list) {
+    if (!entry || !Number.isInteger(entry.value) || entry.value <= 0 || typeof entry.name !== 'string') continue
+    if (seen.has(entry.value)) continue
+    seen.add(entry.value)
+    categories.push({ value: entry.value, name: entry.name })
+  }
+  return categories
+}
+
 /** @param {string} url */
 function slugFromUrl(url) {
   if (typeof url !== 'string') return null
@@ -461,12 +478,13 @@ export function createToyService(config, logger = {}) {
     /**
      * Creator notifications. Read-only: the CLI never clears the platform's
      * unread badge, so this panel cannot either.
-     * @param {number} category 0 all, 1 achievements, 2 works/permissions, 3 events
+     * @param {number} category 0 all; other numbers come from the feed's categories
      * @returns {Promise<import('../shared/types.ts').NotifyFeed>}
      */
     async notifications(category = 0) {
       const requested = intOr(category, 0)
-      if (requested < 0 || requested > 3) throw new Error('category must be between 0 and 3')
+      // Upper bound is the server's: categories are defined there, not here.
+      if (requested < 0) throw new Error('category must not be negative')
       const argv = ['notify', '--size', '50']
       if (requested > 0) argv.push('--category', String(requested))
       const result = await cli.runJson(argv)
@@ -492,6 +510,7 @@ export function createToyService(config, logger = {}) {
         ...(typeof data.new_count === 'number' ? { newCount: data.new_count } : {}),
         ...(typeof data.has_more === 'boolean' ? { hasMore: data.has_more } : {}),
         ...(feedUrl === undefined ? {} : { notificationUrl: feedUrl }),
+        ...(Array.isArray(data.categories) ? { categories: normalizeCategories(data.categories) } : {}),
       }
     },
 

@@ -105,7 +105,7 @@ export class ToyController extends TypertRemoteService {
   /**
    * Creator notifications. Read-only: `toy notify` never clears the platform's
    * unread badge.
-   * @param category - 0 all, 1 achievements, 2 works/permissions, 3 events.
+   * @param category - 0 all; other numbers come from the feed's categories.
    */
   @Remote('notifications')
   async notifications(category: number): Promise<NotifyFeed> {
