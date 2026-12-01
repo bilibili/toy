@@ -461,12 +461,13 @@ export function createToyService(config, logger = {}) {
     /**
      * Creator notifications. Read-only: the CLI never clears the platform's
      * unread badge, so this panel cannot either.
-     * @param {number} category 0 all, 1 achievements, 2 works/permissions, 3 events
+     * @param {number} category 0 all; other numbers come from the feed's categories
      * @returns {Promise<import('../shared/types.ts').NotifyFeed>}
      */
     async notifications(category = 0) {
       const requested = intOr(category, 0)
-      if (requested < 0 || requested > 3) throw new Error('category must be between 0 and 3')
+      // Upper bound is the server's: categories are defined there, not here.
+      if (requested < 0) throw new Error('category must not be negative')
       const argv = ['notify', '--size', '50']
       if (requested > 0) argv.push('--category', String(requested))
       const result = await cli.runJson(argv)
@@ -492,6 +493,13 @@ export function createToyService(config, logger = {}) {
         ...(typeof data.new_count === 'number' ? { newCount: data.new_count } : {}),
         ...(typeof data.has_more === 'boolean' ? { hasMore: data.has_more } : {}),
         ...(feedUrl === undefined ? {} : { notificationUrl: feedUrl }),
+        ...(Array.isArray(data.categories)
+          ? {
+              categories: data.categories
+                .filter((c) => c && Number.isInteger(c.value) && c.value > 0 && typeof c.name === 'string')
+                .map((c) => ({ value: c.value, name: c.name })),
+            }
+          : {}),
       }
     },
 

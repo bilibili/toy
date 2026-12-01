@@ -570,6 +570,7 @@ test('notifications normalize the creator feed and forward the category', async 
   assert.equal(feed.newCount, 1)
   assert.equal(feed.hasMore, false)
   assert.equal(feed.notificationUrl, 'https://www.bilibili.com/toy/publish/notifications')
+  assert.deepEqual(feed.categories, [{ value: 2, name: '作品与权限' }, { value: 4, name: '性能数据反馈' }])
   assert.deepEqual(feed.items[0], {
     id: 1518500,
     category: 2,
@@ -588,5 +589,8 @@ test('notifications normalize the creator feed and forward the category', async 
   assert.deepEqual(requests.at(-1), ['notify', '--size', '50', '--json'])
   await svc.notifications(2)
   assert.deepEqual((await readArgv(log)).at(-1), ['notify', '--size', '50', '--category', '2', '--json'])
-  await assert.rejects(svc.notifications(9), /category must be between 0 and 3/)
+  // The server owns the category list: new numbers pass through, only negatives are rejected.
+  await svc.notifications(9)
+  assert.deepEqual((await readArgv(log)).at(-1), ['notify', '--size', '50', '--category', '9', '--json'])
+  await assert.rejects(svc.notifications(-1), /category must not be negative/)
 })

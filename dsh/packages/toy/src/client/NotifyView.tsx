@@ -11,16 +11,25 @@ import type { Failure, ToyNamespace } from './api.ts'
 import type { Copy } from './i18n.ts'
 import { TOY_LINKS } from './links.ts'
 import { Badge, Button, Empty, FailureBanner, Icon, Loading, SectionHead, Toolbar } from './ui.tsx'
-import type { NotifyFeed, ToyNotification } from '../shared/types.ts'
+import type { NotifyCategory, NotifyFeed, ToyNotification } from '../shared/types.ts'
 
-type Category = 0 | 1 | 2 | 3
+/**
+ * Used only when the installed CLI predates `categories` in `toy notify --json`
+ * (toy/v0.6.8). Names then come from the locale table below.
+ */
+const LEGACY_CATEGORIES: readonly NotifyCategory[] = [1, 2, 3, 4].map((value) => ({ value, name: '' }))
 
-/** Human label for a notification category number. */
-function categoryLabel(value: number | undefined, copy: Copy): string {
+/**
+ * Label for a category. The server owns the list and its Chinese names; the
+ * locale table only translates the ones it knows, and unknown numbers show the
+ * server's name as is.
+ */
+function categoryLabel(value: number | undefined, copy: Copy, serverName = ''): string {
   if (value === 1) return copy.notifyCategoryAchievement
   if (value === 2) return copy.notifyCategoryWork
   if (value === 3) return copy.notifyCategoryActivity
-  return copy.notifyCategoryOther
+  if (value === 4) return copy.notifyCategoryPerf
+  return serverName || copy.notifyCategoryOther
 }
 
 export function NotifyView({
@@ -34,7 +43,9 @@ export function NotifyView({
   readonly active: boolean
   readonly onRead?: (latestCtime: number) => void
 }): ReactNode {
-  const [category, setCategory] = useState<Category>(0)
+  const [category, setCategory] = useState(0)
+  // Kept apart from feed: feed is cleared on every reload and the chips must not flicker away.
+  const [serverCategories, setServerCategories] = useState<readonly NotifyCategory[] | undefined>(undefined)
   const [feed, setFeed] = useState<NotifyFeed | undefined>(undefined)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<Failure | undefined>(undefined)
@@ -57,6 +68,7 @@ export function NotifyView({
       return
     }
     setFeed(outcome.value)
+    if (outcome.value.categories !== undefined) setServerCategories(outcome.value.categories)
     const latest = outcome.value.items.reduce((max, item) => Math.max(max, item.time ?? 0), 0)
     if (latest > 0) onReadRef.current?.(latest)
   }, [ns, category])
@@ -67,12 +79,11 @@ export function NotifyView({
   }, [active, load, tick])
 
   const items: readonly ToyNotification[] = feed?.items ?? []
-  const categories: readonly { readonly value: Category; readonly label: string }[] = [
+  const categories: readonly { readonly value: number; readonly label: string }[] = [
     { value: 0, label: copy.notifyCategoryAll },
-    { value: 1, label: copy.notifyCategoryAchievement },
-    { value: 2, label: copy.notifyCategoryWork },
-    { value: 3, label: copy.notifyCategoryActivity },
+    ...(serverCategories ?? LEGACY_CATEGORIES).map((c) => ({ value: c.value, label: categoryLabel(c.value, copy, c.name) })),
   ]
+  const serverName = (value: number): string => serverCategories?.find((c) => c.value === value)?.name ?? ''
 
   return h(
     'div',
@@ -143,7 +154,7 @@ export function NotifyView({
               h(
                 'div',
                 { className: 'toy-notify-head' },
-                h(Badge, { tone: 'info' }, categoryLabel(item.category, copy)),
+                h(Badge, { tone: 'info' }, categoryLabel(item.category, copy, serverName(item.category))),
                 h('h3', { className: 'toy-notify-title' }, item.title),
                 h('span', { className: 'toy-caption' }, formatUnixTime(item.time)),
               ),
