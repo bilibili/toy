@@ -570,6 +570,7 @@ test('notifications normalize the creator feed and forward the category', async 
   assert.equal(feed.newCount, 1)
   assert.equal(feed.hasMore, false)
   assert.equal(feed.notificationUrl, 'https://www.bilibili.com/toy/publish/notifications')
+  // Duplicate values are dropped (first server entry wins) and non-positive ones ignored.
   assert.deepEqual(feed.categories, [{ value: 2, name: '作品与权限' }, { value: 4, name: '性能数据反馈' }])
   assert.deepEqual(feed.items[0], {
     id: 1518500,

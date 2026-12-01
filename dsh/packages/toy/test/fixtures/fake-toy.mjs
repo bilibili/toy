@@ -157,7 +157,7 @@ if (argv[0] === 'notify') {
     new_count: 1,
     has_more: false,
     notification_url: 'https://www.bilibili.com/toy/publish/notifications',
-    categories: [{ value: 2, name: '作品与权限', desc: '' }, { value: 4, name: '性能数据反馈', desc: '' }, { value: 0, name: 'bad' }],
+    categories: [{ value: 2, name: '作品与权限', desc: '' }, { value: 4, name: '性能数据反馈', desc: '' }, { value: 2, name: '作品与权限（重复）', desc: '' }, { value: 0, name: 'bad' }],
     marked: false,
   })}\n`)
   process.exit(0)

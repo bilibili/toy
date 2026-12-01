@@ -15,9 +15,10 @@ import type { NotifyCategory, NotifyFeed, ToyNotification } from '../shared/type
 
 /**
  * Used only when the installed CLI predates `categories` in `toy notify --json`
- * (toy/v0.6.8). Names then come from the locale table below.
+ * (toy/v0.6.8). Names then come from the locale table below. Category 4 is
+ * server-defined, so it is not offered to a CLI that may validate the range.
  */
-const LEGACY_CATEGORIES: readonly NotifyCategory[] = [1, 2, 3, 4].map((value) => ({ value, name: '' }))
+const LEGACY_CATEGORIES: readonly NotifyCategory[] = [1, 2, 3].map((value) => ({ value, name: '' }))
 
 /**
  * Label for a category. The server owns the list and its Chinese names; the

@@ -63,6 +63,23 @@ function normalizeActionUrl(value) {
   }
 }
 
+/**
+ * Server-defined notification categories, deduped by value and kept in the
+ * server's display order. Invalid entries are dropped rather than surfaced.
+ */
+function normalizeCategories(list) {
+  if (!Array.isArray(list)) return undefined
+  const seen = new Set()
+  const categories = []
+  for (const entry of list) {
+    if (!entry || !Number.isInteger(entry.value) || entry.value <= 0 || typeof entry.name !== 'string') continue
+    if (seen.has(entry.value)) continue
+    seen.add(entry.value)
+    categories.push({ value: entry.value, name: entry.name })
+  }
+  return categories
+}
+
 /** @param {string} url */
 function slugFromUrl(url) {
   if (typeof url !== 'string') return null
@@ -493,13 +510,7 @@ export function createToyService(config, logger = {}) {
         ...(typeof data.new_count === 'number' ? { newCount: data.new_count } : {}),
         ...(typeof data.has_more === 'boolean' ? { hasMore: data.has_more } : {}),
         ...(feedUrl === undefined ? {} : { notificationUrl: feedUrl }),
-        ...(Array.isArray(data.categories)
-          ? {
-              categories: data.categories
-                .filter((c) => c && Number.isInteger(c.value) && c.value > 0 && typeof c.name === 'string')
-                .map((c) => ({ value: c.value, name: c.name })),
-            }
-          : {}),
+        ...(Array.isArray(data.categories) ? { categories: normalizeCategories(data.categories) } : {}),
       }
     },
 
