@@ -49,6 +49,11 @@ interface LayoutService {
   selectPanel(panelId: string): void
 }
 
+/** The shell's new-session entry point; it can prefill the composer. */
+interface UiWorkspaceService {
+  startSession(workspaceId?: string, options?: { readonly prompt?: string; readonly whenDraftExists?: 'append' }): void
+}
+
 interface ClientContext {
   readonly remote: { $mount(info: unknown): Promise<() => void> }
   readonly slots: SlotsService
@@ -63,6 +68,24 @@ interface ClientContext {
  * the shell provides `layout`, but by the time a user clicks the button it is
  * always there. Without it the shortcut is a harmless no-op.
  */
+/** Open a new chat with the Toy skill prompt already in the composer. */
+export function resolveStartAgent(ctx: ClientContext): (prompt: string) => boolean {
+  return (prompt: string): boolean => {
+    try {
+      const workspace = ctx.get('uiWorkspace') as Partial<UiWorkspaceService> | undefined
+      if (workspace?.startSession === undefined) {
+        void navigator.clipboard?.writeText(prompt)
+        return false
+      }
+      workspace.startSession(undefined, { prompt, whenDraftExists: 'append' })
+      return true
+    } catch {
+      void navigator.clipboard?.writeText(prompt)
+      return false
+    }
+  }
+}
+
 function resolveOpenPanel(ctx: ClientContext): () => void {
   return () => {
     try {
@@ -90,9 +113,10 @@ export async function apply(ctx: ClientContext): Promise<void> {
   }
   const ns = namespace as ToyNamespace
   const onOpenPanel = resolveOpenPanel(ctx)
+  const startAgent = resolveStartAgent(ctx)
 
   ctx.slots.inject('main', () =>
-    ctx.slots.register({ name: 'main', key: PANEL_ID }, () => h(ToyPanel, { ns })),
+    ctx.slots.register({ name: 'main', key: PANEL_ID }, () => h(ToyPanel, { ns, startAgent })),
   )
   ctx.slots.inject('sidebar.panellist', () =>
     ctx.slots.register({ name: 'sidebar.panellist', id: PANEL_ID, order: 0, label: () => 'bilibili Toy' }, ToyMark),

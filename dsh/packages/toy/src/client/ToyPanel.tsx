@@ -65,7 +65,13 @@ interface Catalogue {
 }
 
 /** The panel. `ns` is the mounted `remote.toyPublisher` namespace. */
-export function ToyPanel({ ns }: { readonly ns: ToyNamespace }): ReactNode {
+export function ToyPanel({
+  ns,
+  startAgent,
+}: {
+  readonly ns: ToyNamespace
+  readonly startAgent: (prompt: string) => boolean
+}): ReactNode {
   const { copy, zh } = useCopy()
   useToyStyles()
 
@@ -112,6 +118,10 @@ export function ToyPanel({ ns }: { readonly ns: ToyNamespace }): ReactNode {
   const [selected, setSelected] = useState<ToySummary | undefined>(undefined)
   const [prefill, setPrefill] = useState<PublishPrefill | undefined>(undefined)
   const [note, setNote] = useState<string | undefined>(undefined)
+
+  const openAgent = (prompt: string): void => {
+    if (!startAgent(prompt)) setNote(copy.agentUnavailable)
+  }
   const [copiedKey, setCopiedKey] = useState<string | undefined>(undefined)
   const [cliBusy, setCliBusy] = useState(false)
   const [cliResult, setCliResult] = useState<{ readonly kind: 'latest' | 'upgraded'; readonly version?: string } | undefined>(undefined)
@@ -630,6 +640,7 @@ export function ToyPanel({ ns }: { readonly ns: ToyNamespace }): ReactNode {
                 onStatsToy: openStats,
                 onUpdateToy: startUpdate,
                 onLogin: () => void login(),
+                onStartAgent: openAgent,
                 plazaWeekly,
                 plazaVideos,
                 plazaCategories,

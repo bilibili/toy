@@ -163,6 +163,7 @@ export function HomeView({
   onStatsToy,
   onUpdateToy,
   onLogin,
+  onStartAgent,
   accountError,
   onRetryAccount,
   toysError,
@@ -192,6 +193,7 @@ export function HomeView({
   readonly onUpdateToy: (toy: ToySummary) => void
   /** Start the B站 OAuth login. */
   readonly onLogin: () => void
+  readonly onStartAgent: (prompt: string) => void
   /** The catalogue load failure, when the first `mylist` attempt failed. */
   readonly toysError?: Failure
   readonly onRetryToys?: () => void
@@ -335,6 +337,7 @@ export function HomeView({
       copy,
       audience,
       onLogin,
+      onStartAgent,
       ...(plazaWeekly === undefined ? {} : { weekly: plazaWeekly }),
       ...(plazaVideos === undefined ? {} : { videos: plazaVideos }),
       ...(plazaCategories === undefined ? {} : { categories: plazaCategories }),
@@ -359,31 +362,29 @@ export function HomeView({
         { className: 'toy-hero-actions' },
         h(
           'button',
-          { type: 'button', className: 'toy-btn toy-hero-cta', 'data-variant': 'primary', onClick: onPublish },
-          h(Icon, { name: 'plus', size: 18 }),
-          copy.homePublish,
+          { type: 'button', className: 'toy-btn toy-hero-cta', 'data-variant': 'primary', onClick: () => onStartAgent(copy.agentPublishPrompt) },
+          h(Icon, { name: 'chat', size: 18 }),
+          copy.homeAgentPublish,
         ),
         h(
           'button',
-          { type: 'button', className: 'toy-btn toy-hero-secondary', onClick: () => onNavigate('toys') },
-          h(Icon, { name: 'box', size: 15 }),
-          account?.user === undefined ? copy.homeBrowse : copy.homeBrowseSignedIn(account.user.name),
+          { type: 'button', className: 'toy-btn toy-hero-secondary', onClick: onPublish },
+          h(Icon, { name: 'plus', size: 15 }),
+          copy.homeManualPublish,
+        ),
+        h(
+          'button',
+          { type: 'button', className: 'toy-btn toy-hero-secondary', onClick: () => onStartAgent(copy.agentCreatePrompt) },
+          h(Icon, { name: 'terminal', size: 15 }),
+          copy.homeAgentCreate,
         ),
       ),
-    ),
-    h(
-      'section',
-      { className: 'toy-agent-home' },
       h(
-        'div',
-        { className: 'toy-agent-home-head' },
-        h(Icon, { name: 'terminal', size: 18 }),
-        h('div', {},
-          h('div', { className: 'toy-section-title' }, copy.homeAgentTitle),
-          h('p', { className: 'toy-caption', style: { margin: '3px 0 0' } }, copy.homeAgentBody),
-        ),
+        'details',
+        { className: 'toy-hero-skill' },
+        h('summary', {}, h(Icon, { name: 'info', size: 14 }), copy.homeSkillDetails),
+        h(SkillCard, { ns, copy, active: true }),
       ),
-      h(SkillCard, { ns, copy, active: true }),
     ),
     toysError !== undefined && toys === undefined
       ? h(

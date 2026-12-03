@@ -77,6 +77,7 @@ export function ConsumerHome({
   copy,
   audience,
   onLogin,
+  onStartAgent,
   weekly,
   videos,
   categories,
@@ -88,6 +89,7 @@ export function ConsumerHome({
   readonly copy: Copy
   readonly audience: 'anonymous' | 'visitor'
   readonly onLogin: () => void
+  readonly onStartAgent: (prompt: string) => void
   readonly weekly?: PlazaWeekly
   readonly videos?: PlazaOfficialVideos
   readonly categories?: readonly PlazaCategory[]
@@ -136,6 +138,7 @@ export function ConsumerHome({
           h(
             'div',
             { className: 'toy-consumer-permission-actions' },
+            h(Button, { variant: 'primary', onClick: () => onStartAgent(copy.agentCreatePrompt) }, h(Icon, { name: 'chat' }), copy.homeAgentCreate),
             h(ExternalLink, { className: 'toy-btn', href: TOY_LINKS.publish, label: copy.consumerCreateCta }),
             h(ExternalLink, { className: 'toy-btn', href: TOY_LINKS.apply, label: copy.consumerApplyCta }),
           ),
