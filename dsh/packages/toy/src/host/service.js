@@ -571,9 +571,12 @@ export function createToyService(config, logger = {}) {
       const result = await cli.runJson(['plaza', 'official-videos', '--limit', String(Math.min(requested, 50))])
       if (!result.ok) throw throwCli(result, 'plaza official-videos failed')
       const data = result.data ?? {}
-      if (typeof data.follow_mid !== 'number' || !Array.isArray(data.list)) throw plazaShapeError(data, 'plaza official-videos')
+      // v0.8.1 renamed follow_mid to official_mid; accept both so the plugin
+      // keeps working across the CLI patch release.
+      const followMid = typeof data.official_mid === 'number' ? data.official_mid : data.follow_mid
+      if (typeof followMid !== 'number' || !Array.isArray(data.list)) throw plazaShapeError(data, 'plaza official-videos')
       return {
-        followMid: data.follow_mid,
+        followMid,
         page: typeof data.pn === 'number' ? data.pn : 1,
         pageSize: typeof data.ps === 'number' ? data.ps : Math.min(requested, 50),
         hasMore: data.has_more === true,

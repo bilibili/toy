@@ -595,3 +595,35 @@ test('notifications normalize the creator feed and forward the category', async 
   assert.deepEqual((await readArgv(log)).at(-1), ['notify', '--size', '50', '--category', '9', '--json'])
   await assert.rejects(svc.notifications(-1), /category must not be negative/)
 })
+
+test('maps the plaza weekly, official-video and category payloads', async () => {
+  const svc = service()
+  const weekly = await svc.plazaWeekly()
+  assert.equal(weekly.editionNo, 7)
+  assert.equal(weekly.itemCount, 1)
+  assert.deepEqual(weekly.items[0], {
+    id: 42,
+    title: 'fixture weekly toy',
+    posterUrl: 'https://example.com/poster.jpg',
+    url: 'https://www.bilibili.com/toy/fixture/index.html',
+    authorMid: 9,
+    authorName: 'fixture author',
+    category: 'GAME',
+    playCount: 12345,
+    version: 3,
+  })
+
+  const videos = await svc.plazaOfficialVideos(3)
+  assert.equal(videos.followMid, 1211412540)
+  assert.equal(videos.items[0]?.bvid, 'BV1fake')
+  assert.equal(videos.items[0]?.cover, 'https://example.com/cover.jpg')
+
+  const categories = await svc.plazaCategories()
+  assert.deepEqual(categories, [{ code: 'ALL', label: '全部' }, { code: 'GAME', label: '游戏' }])
+})
+
+test('accepts the pre-0.8.1 follow_mid official-video key', async () => {
+  const svc = service({ config: { env: { FAKE_TOY_LEGACY_FOLLOW_MID: '1' } } })
+  const videos = await svc.plazaOfficialVideos(3)
+  assert.equal(videos.followMid, 1211412540)
+})

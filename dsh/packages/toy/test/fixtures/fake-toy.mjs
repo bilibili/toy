@@ -63,6 +63,14 @@ if (has('--help-json')) {
       { path: ['create'], args: { min: 1, max: 1, names: ['path'] }, flags: [{ name: 'title', type: 'string' }], writes: true },
       { path: ['update'], args: { min: 0, max: 2, names: ['id', 'path'] }, flags: [{ name: 'title', type: 'string' }, { name: 'yes', type: 'bool' }], writes: true },
       { path: ['mylist'], flags: [{ name: 'page', type: 'int' }] },
+      {
+        path: ['plaza'],
+        subcommands: [
+          { path: ['plaza', 'weekly'], flags: [{ name: 'edition', type: 'int64' }, { name: 'page', type: 'int' }, { name: 'size', type: 'int' }] },
+          { path: ['plaza', 'official-videos'], flags: [{ name: 'limit', type: 'int' }, { name: 'page', type: 'int' }, { name: 'since', type: 'string' }] },
+          { path: ['plaza', 'categories'] },
+        ],
+      },
       { path: ['notify'], flags: [{ name: 'category', type: 'int' }, { name: 'size', type: 'int' }] },
       { path: ['stats'], args: { min: 0, max: 1, names: ['id'] }, flags: [{ name: 'days', type: 'int' }] },
       { path: ['history'], args: { min: 0, max: 1, names: ['path'] }, subcommands: [{ path: ['history', 'clear'], flags: [{ name: 'yes', type: 'bool' }] }] },
@@ -103,6 +111,51 @@ if (argv[0] === 'upgrade') {
     process.stdout.write('✓ 升级完成\n')
   }
   process.exit(0)
+}
+if (argv[0] === 'plaza') {
+  if (argv[1] === 'weekly') {
+    process.stdout.write(`${JSON.stringify({
+      edition_no: 7,
+      status: 'PUBLISHED',
+      published_at: 1700000000,
+      item_count: 1,
+      items: [{
+        id: 42,
+        title: 'fixture weekly toy',
+        poster_url: 'https://example.com/poster.jpg',
+        url: 'https://www.bilibili.com/toy/fixture/index.html',
+        user_info: { mid: 9, name: 'fixture author' },
+        category: 'GAME',
+        play_count: 12345,
+        version: 3,
+      }],
+    })}\n`)
+    process.exit(0)
+  }
+  if (argv[1] === 'official-videos') {
+    const key = process.env.FAKE_TOY_LEGACY_FOLLOW_MID === '1' ? 'follow_mid' : 'official_mid'
+    process.stdout.write(`${JSON.stringify({
+      [key]: 1211412540,
+      pn: 1,
+      ps: Number(nextTo('--limit') ?? 10),
+      has_more: false,
+      list: [{
+        aid: 1,
+        bvid: 'BV1fake',
+        title: 'fixture official video',
+        cover: 'http://example.com/cover.jpg',
+        duration: 61,
+        view_count: 999,
+        published_at: 1700000000,
+        url: 'https://www.bilibili.com/video/BV1fake',
+      }],
+    })}\n`)
+    process.exit(0)
+  }
+  if (argv[1] === 'categories') {
+    process.stdout.write(`${JSON.stringify({ list: [{ code: 'ALL', label: '全部' }, { code: 'GAME', label: '游戏' }] })}\n`)
+    process.exit(0)
+  }
 }
 if (argv[0] === 'whoami') {
   process.stdout.write(`${JSON.stringify({ uid: 1, name: 'tester' })}\n`)
