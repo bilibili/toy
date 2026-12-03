@@ -119,8 +119,8 @@ const ZH = {
   homeAgentCreate: '跟 Agent 对话创作',
   homeManualPublish: '手动操作发布',
   homeSkillDetails: 'Toy Skill 安装与状态',
-  agentPublishPrompt: '请使用 toy skill 帮我发布一个 Toy。先检查 Toy Skill 是否已安装，没装就先帮我安装；然后问我要发布的本地包路径，做预检并生成预览，等我确认后再提交审核。',
-  agentCreatePrompt: '请使用 toy skill 帮我从零做一个 Toy。先检查 Toy Skill 是否已安装，没装就先帮我安装；然后问我想做什么，给出方案并开始实现，完成后做预检、生成预览，等我确认后再提交审核。',
+  agentPublishPrompt: '请使用 Toy Skill（https://github.com/bilibili/toy/tree/main/skills/toy）帮我发布一个 Toy。先检查 Toy Skill 是否已安装，没装就先帮我安装；然后问我要发布的本地包路径，做预检并生成预览，等我确认后再提交审核。',
+  agentCreatePrompt: '请使用 Toy Skill（https://github.com/bilibili/toy/tree/main/skills/toy）帮我从零做一个 Toy。先检查 Toy Skill 是否已安装，没装就先帮我安装；然后问我想做什么，给出方案并开始实现，完成后做预检、生成预览，等我确认后再提交审核。',
   agentUnavailable: '无法打开新对话，已把指令复制到剪贴板。',
 
   homeDashboard: '账号数据概览',
@@ -591,8 +591,8 @@ const EN: typeof ZH = {
   homeAgentCreate: 'Create with the agent',
   homeManualPublish: 'Manual publish',
   homeSkillDetails: 'Toy Skill setup and status',
-  agentPublishPrompt: 'Use the toy skill to help me publish a Toy. First check whether Toy Skill is installed and install it if needed; then ask for the local package path, run the precheck and create a preview, and only submit after I confirm.',
-  agentCreatePrompt: 'Use the toy skill to help me build a Toy from scratch. First check whether Toy Skill is installed and install it if needed; then ask what I want to build, propose a plan, implement it, run the precheck, create a preview, and only submit after I confirm.',
+  agentPublishPrompt: 'Use the Toy Skill (https://github.com/bilibili/toy/tree/main/skills/toy) to help me publish a Toy. First check whether Toy Skill is installed and install it if needed; then ask for the local package path, run the precheck and create a preview, and only submit after I confirm.',
+  agentCreatePrompt: 'Use the Toy Skill (https://github.com/bilibili/toy/tree/main/skills/toy) to help me build a Toy from scratch. First check whether Toy Skill is installed and install it if needed; then ask what I want to build, propose a plan, implement it, run the precheck, create a preview, and only submit after I confirm.',
   agentUnavailable: 'Could not open a new conversation; the instruction was copied to the clipboard.',
 
   homeDashboard: 'Account overview',
