@@ -154,6 +154,17 @@ function ChangeList({ changes, copy, zh }: { readonly changes: readonly ToyChang
 }
 
 /** The "发布 / 更新" tab. */
+/** Strip shell quotes a user may have copied along with the path. */
+function cleanPathInput(value: string): string {
+  const trimmed = value.trim()
+  if (trimmed.length >= 2) {
+    const first = trimmed[0]
+    const last = trimmed[trimmed.length - 1]
+    if ((first === "'" && last === "'") || (first === '"' && last === '"')) return trimmed.slice(1, -1).trim()
+  }
+  return trimmed
+}
+
 export function PublishView({
   copy,
   zh,
@@ -620,6 +631,7 @@ export function PublishView({
         setPrecheck(undefined)
         setPrecheckError(undefined)
       },
+      onBlur: () => setPath(cleanPathInput(path)),
     }),
     h(
       'datalist',

@@ -11,7 +11,7 @@
 
 import { randomUUID } from 'node:crypto'
 
-import { buildPublishIntent, describeIntent } from '../argv.js'
+import { buildPublishIntent, describeIntent, normalizeHostPath } from '../argv.js'
 import { ToyCli } from '../cli.js'
 import { PendingStore } from '../pending.js'
 import { packageFingerprint, precheck } from '../precheck.js'
@@ -36,6 +36,19 @@ function throwCli(result, fallbackMessage) {
 /** @param {unknown} value @param {number} fallback */
 function intOr(value, fallback) {
   return typeof value === 'number' && Number.isFinite(value) ? Math.trunc(value) : fallback
+}
+
+/** @param {unknown} value */
+function httpsUrl(value) {
+  return typeof value === 'string' && value !== '' ? value.replace(/^http:\/\//, 'https://') : undefined
+}
+
+/** @param {unknown} data @param {string} command */
+function plazaShapeError(data, command) {
+  return Object.assign(
+    new Error(`toy CLI did not return plaza data for \`${command}\`; upgrade the CLI to >= v0.8.0`),
+    { cliError: { kind: 'cli-too-old', message: 'the installed toy CLI predates plaza support', hint: 'run `toy upgrade` on the host, then refresh' } },
+  )
 }
 
 /**
@@ -515,6 +528,86 @@ export function createToyService(config, logger = {}) {
     },
 
     /**
+     * Public weekly issue from the Toy square.
+     * @returns {Promise<import('../shared/types.ts').PlazaWeekly>}
+     */
+    async plazaWeekly() {
+      const result = await cli.runJson(['plaza', 'weekly'])
+      if (!result.ok) throw throwCli(result, 'plaza weekly failed')
+      const data = result.data ?? {}
+      if (typeof data.edition_no !== 'number' || !Array.isArray(data.items)) throw plazaShapeError(data, 'plaza weekly')
+      const items = data.items.map((item) => {
+        const author = item.user_info ?? {}
+        const posterUrl = httpsUrl(item.poster_url)
+        return {
+          id: Number(item.id ?? 0),
+          title: typeof item.title === 'string' ? item.title : '',
+          ...(posterUrl === undefined ? {} : { posterUrl }),
+          url: typeof item.url === 'string' ? item.url : '',
+          ...(typeof author.mid === 'number' ? { authorMid: author.mid } : {}),
+          ...(typeof author.name === 'string' ? { authorName: author.name } : {}),
+          ...(typeof item.category === 'string' ? { category: item.category } : {}),
+          ...(typeof item.play_count === 'number' ? { playCount: item.play_count } : {}),
+          ...(typeof item.version === 'number' ? { version: item.version } : {}),
+        }
+      })
+      return {
+        editionNo: data.edition_no,
+        ...(typeof data.status === 'string' ? { status: data.status } : {}),
+        ...(typeof data.published_at === 'number' ? { publishedAt: data.published_at } : {}),
+        itemCount: typeof data.item_count === 'number' ? data.item_count : items.length,
+        items,
+      }
+    },
+
+    /**
+     * Latest videos from the official Toy account.
+     * @param {number} [limit]
+     * @returns {Promise<import('../shared/types.ts').PlazaOfficialVideos>}
+     */
+    async plazaOfficialVideos(limit = 10) {
+      const requested = intOr(limit, 10)
+      if (requested < 1) throw new Error('limit must be >= 1')
+      const result = await cli.runJson(['plaza', 'official-videos', '--limit', String(Math.min(requested, 50))])
+      if (!result.ok) throw throwCli(result, 'plaza official-videos failed')
+      const data = result.data ?? {}
+      if (typeof data.follow_mid !== 'number' || !Array.isArray(data.list)) throw plazaShapeError(data, 'plaza official-videos')
+      return {
+        followMid: data.follow_mid,
+        page: typeof data.pn === 'number' ? data.pn : 1,
+        pageSize: typeof data.ps === 'number' ? data.ps : Math.min(requested, 50),
+        hasMore: data.has_more === true,
+        items: data.list.map((video) => {
+          const cover = httpsUrl(video.cover)
+          return {
+            aid: Number(video.aid ?? 0),
+            bvid: typeof video.bvid === 'string' ? video.bvid : '',
+            title: typeof video.title === 'string' ? video.title : '',
+            ...(cover === undefined ? {} : { cover }),
+            duration: typeof video.duration === 'number' ? video.duration : 0,
+            viewCount: typeof video.view_count === 'number' ? video.view_count : 0,
+            publishedAt: typeof video.published_at === 'number' ? video.published_at : 0,
+            url: typeof video.url === 'string' ? video.url : `https://www.bilibili.com/video/${video.bvid ?? ''}`,
+          }
+        }),
+      }
+    },
+
+    /**
+     * Category dictionary for the square filters.
+     * @returns {Promise<readonly import('../shared/types.ts').PlazaCategory[]>}
+     */
+    async plazaCategories() {
+      const result = await cli.runJson(['plaza', 'categories'])
+      if (!result.ok) throw throwCli(result, 'plaza categories failed')
+      const data = result.data ?? {}
+      if (!Array.isArray(data.list)) throw plazaShapeError(data, 'plaza categories')
+      return data.list
+        .filter((item) => typeof item.code === 'string' && typeof item.label === 'string')
+        .map((item) => ({ code: item.code, label: item.label }))
+    },
+
+    /**
      * One Toy's stats.
      * @param {number} id
      * @param {{ days?: number, start?: string, end?: string }} window
@@ -636,10 +729,13 @@ export function createToyService(config, logger = {}) {
      * @returns {Promise<import('../shared/types.ts').ToyPrecheck>}
      */
     async precheck(input) {
-      if (typeof input.path !== 'string' || input.path === '') throw new Error('path is required')
-      const result = await precheck(input.path, {
-        ...(input.poster === undefined ? {} : { poster: input.poster }),
-        ...(input.icon === undefined ? {} : { icon: input.icon }),
+      const normalizedPath = normalizeHostPath(input.path)
+      if (typeof normalizedPath !== 'string' || normalizedPath === '') throw new Error('path is required')
+      const poster = normalizeHostPath(input.poster)
+      const icon = normalizeHostPath(input.icon)
+      const result = await precheck(normalizedPath, {
+        ...(poster === undefined ? {} : { poster }),
+        ...(icon === undefined ? {} : { icon }),
         ...(input.slug === undefined ? {} : { slug: input.slug }),
         ...(input.requireRootIndex === undefined ? {} : { requireRootIndex: input.requireRootIndex }),
       })

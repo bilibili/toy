@@ -18,7 +18,7 @@ import type { Audience } from './audience.ts'
 import { accountSummary } from './statsAggregate.js'
 import type { AccountSummary } from './statsAggregate.js'
 import { Badge, Button, Empty, FailureBanner, Icon, Skeleton } from './ui.tsx'
-import type { AccountView, ToySummary } from '../shared/types.ts'
+import type { AccountView, PlazaCategory, PlazaOfficialVideos, PlazaWeekly, ToySummary } from '../shared/types.ts'
 
 /** One KPI card in the dashboard. */
 function DashCard({
@@ -166,6 +166,13 @@ export function HomeView({
   onRetryAccount,
   toysError,
   onRetryToys,
+  plazaWeekly,
+  plazaVideos,
+  plazaCategories,
+  plazaBusy,
+  plazaError,
+  onRefreshPlaza,
+  followSpace,
   onNavigate,
 }: {
   readonly copy: Copy
@@ -189,6 +196,13 @@ export function HomeView({
   readonly onRetryToys?: () => void
   readonly accountError?: Failure
   readonly onRetryAccount?: () => void
+  readonly plazaWeekly?: PlazaWeekly
+  readonly plazaVideos?: PlazaOfficialVideos
+  readonly plazaCategories?: readonly PlazaCategory[]
+  readonly plazaBusy: boolean
+  readonly plazaError?: Failure
+  readonly onRefreshPlaza: () => void
+  readonly followSpace: string
   readonly onNavigate: (target: 'publish' | 'toys' | 'stats' | 'history' | 'notify' | 'forum' | 'support' | 'info') => void
 }): ReactNode {
   const [summary, setSummary] = useState<AccountSummary | undefined>(undefined)
@@ -315,7 +329,20 @@ export function HomeView({
     )
   }
 
-  if (audience !== 'creator') return h(ConsumerHome, { copy, audience, onLogin })
+  if (audience !== 'creator') {
+    return h(ConsumerHome, {
+      copy,
+      audience,
+      onLogin,
+      ...(plazaWeekly === undefined ? {} : { weekly: plazaWeekly }),
+      ...(plazaVideos === undefined ? {} : { videos: plazaVideos }),
+      ...(plazaCategories === undefined ? {} : { categories: plazaCategories }),
+      busy: plazaBusy,
+      ...(plazaError === undefined ? {} : { error: plazaError }),
+      onRefresh: onRefreshPlaza,
+      followSpace,
+    })
+  }
 
   return h(
     'div',

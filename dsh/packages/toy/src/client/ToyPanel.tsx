@@ -28,7 +28,6 @@ import { StatsView } from './StatsView.tsx'
 import { setStatsAccount } from './statsFeed.ts'
 import { useToyStyles } from './styles.ts'
 import { ToysView } from './ToysView.tsx'
-import { TOY_OFFICIAL } from './content.ts'
 import type { Audience } from './audience.ts'
 import { statusBucket } from './filters.js'
 import { ToyMark } from './ToyMark.tsx'
@@ -39,6 +38,9 @@ import type {
   CliUpgradeResult,
   HistoryRecord,
   NotifyFeed,
+  PlazaCategory,
+  PlazaOfficialVideos,
+  PlazaWeekly,
   ToyListPage,
   ToySummary,
 } from '../shared/types.ts'
@@ -48,6 +50,10 @@ type View = Tab | 'home'
 
 /** Cards requested per Host call; the platform caps a `mylist` page at 50. */
 const FETCH_SIZE = 50
+/** Official-account videos requested for the consumer home. */
+const PLAZA_VIDEO_LIMIT = 10
+/** Fallback follow target while the public feed is loading. */
+const DEFAULT_FOLLOW_MID = 1211412540
 /** Safety stop for the catalogue load: 20 calls × 50 = 1000 Toys. */
 const MAX_FETCH_PAGES = 20
 
@@ -74,6 +80,35 @@ export function ToyPanel({ ns }: { readonly ns: ToyNamespace }): ReactNode {
   const [toysError, setToysError] = useState<Failure | undefined>(undefined)
   const [toysReset, setToysReset] = useState(0)
   const [notifyNewCount, setNotifyNewCount] = useState(0)
+  const [plazaWeekly, setPlazaWeekly] = useState<PlazaWeekly | undefined>(undefined)
+  const [plazaVideos, setPlazaVideos] = useState<PlazaOfficialVideos | undefined>(undefined)
+  const [plazaCategories, setPlazaCategories] = useState<readonly PlazaCategory[] | undefined>(undefined)
+  const [plazaBusy, setPlazaBusy] = useState(true)
+  const [plazaError, setPlazaError] = useState<Failure | undefined>(undefined)
+  const [plazaTick, setPlazaTick] = useState(0)
+
+  // Public square content: no login needed, and independent from the creator
+  // catalogue so signed-out visitors see it immediately.
+  useEffect(() => {
+    let cancelled = false
+    setPlazaBusy(true)
+    setPlazaError(undefined)
+    void Promise.all([
+      call<PlazaWeekly>('plazaWeekly', () => ns.plazaWeekly()),
+      call<PlazaOfficialVideos>('plazaOfficialVideos', () => ns.plazaOfficialVideos(PLAZA_VIDEO_LIMIT)),
+      call<readonly PlazaCategory[]>('plazaCategories', () => ns.plazaCategories()),
+    ]).then(([weekly, videos, categories]) => {
+      if (cancelled) return
+      if (weekly.ok) setPlazaWeekly(weekly.value)
+      if (videos.ok) setPlazaVideos(videos.value)
+      if (categories.ok) setPlazaCategories(categories.value)
+      // Categories are only labels; a failure there must not hide the feed.
+      const failed = !weekly.ok ? weekly : !videos.ok ? videos : undefined
+      if (failed !== undefined) setPlazaError(failed.failure)
+      setPlazaBusy(false)
+    })
+    return () => { cancelled = true }
+  }, [ns, plazaTick])
   const [selected, setSelected] = useState<ToySummary | undefined>(undefined)
   const [prefill, setPrefill] = useState<PublishPrefill | undefined>(undefined)
   const [note, setNote] = useState<string | undefined>(undefined)
@@ -321,6 +356,7 @@ export function ToyPanel({ ns }: { readonly ns: ToyNamespace }): ReactNode {
   const loggedIn = account?.loggedIn === true && account.user !== undefined
   // Do not guess an identity before either account or catalogue is ready.
   const publishedCount = catalogue?.items.filter((toy) => statusBucket(toy.status) === 'published').length ?? 0
+  const followSpace = `https://space.bilibili.com/${plazaVideos?.followMid ?? DEFAULT_FOLLOW_MID}`
   const realAudience: Audience =
     account === undefined || (account.loggedIn === true && catalogue === undefined)
       ? 'unknown'
@@ -458,7 +494,7 @@ export function ToyPanel({ ns }: { readonly ns: ToyNamespace }): ReactNode {
           h(
             'div',
             { className: 'toy-topbar-actions' },
-            h(ExternalLink, { className: 'toy-btn toy-follow-cta', href: TOY_OFFICIAL.space, label: copy.consumerFollow }),
+            h(ExternalLink, { className: 'toy-btn toy-follow-cta', href: followSpace, label: copy.consumerFollow }),
             h(
               'button',
               {
@@ -594,6 +630,13 @@ export function ToyPanel({ ns }: { readonly ns: ToyNamespace }): ReactNode {
                 onStatsToy: openStats,
                 onUpdateToy: startUpdate,
                 onLogin: () => void login(),
+                plazaWeekly,
+                plazaVideos,
+                plazaCategories,
+                plazaBusy,
+                plazaError,
+                onRefreshPlaza: () => setPlazaTick((value) => value + 1),
+                followSpace,
                 toysError,
                 accountError,
                 onRetryAccount: () => void loadAccount(),

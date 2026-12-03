@@ -299,3 +299,58 @@ export interface NotifyCategory {
   /** Chinese name from the server. */
   readonly name: string
 }
+
+/** One Toy in the square's current weekly issue. */
+export interface PlazaWeeklyToy {
+  readonly id: number
+  readonly title: string
+  readonly posterUrl?: string
+  readonly url: string
+  readonly authorMid?: number
+  readonly authorName?: string
+  readonly category?: string
+  readonly playCount?: number
+  readonly version?: number
+}
+
+/** The Toy square's weekly issue (`toy plaza weekly --json`). */
+export interface PlazaWeekly {
+  /** 0 when no issue is live. */
+  readonly editionNo: number
+  readonly status?: string
+  /** Unix seconds. */
+  readonly publishedAt?: number
+  /** The server's count for the whole issue, even if `items` was limited. */
+  readonly itemCount: number
+  readonly items: readonly PlazaWeeklyToy[]
+}
+
+/** One category in the square dictionary. */
+export interface PlazaCategory {
+  readonly code: string
+  readonly label: string
+}
+
+/** One official-account video (`toy plaza official-videos --json`). */
+export interface PlazaOfficialVideo {
+  readonly aid: number
+  readonly bvid: string
+  readonly title: string
+  readonly cover?: string
+  /** Seconds. */
+  readonly duration: number
+  readonly viewCount: number
+  /** Unix seconds. */
+  readonly publishedAt: number
+  readonly url: string
+}
+
+/** Latest videos from the official account. */
+export interface PlazaOfficialVideos {
+  /** The account the CLI currently treats as official; never hardcode it in the page. */
+  readonly followMid: number
+  readonly page: number
+  readonly pageSize: number
+  readonly hasMore: boolean
+  readonly items: readonly PlazaOfficialVideo[]
+}

@@ -402,6 +402,10 @@ const CSS = `
 .toy-consumer-permission-actions { display: flex; gap: 8px; flex-wrap: wrap; }
 .toy-consumer-section { display: flex; flex-direction: column; gap: 12px; padding: 16px 18px; border: 1px solid var(--dsw-alias-border-l2); border-radius: var(--dsw-radius-lg); background: var(--dsw-alias-bg-layer-1); }
 .toy-consumer-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.toy-consumer-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.toy-consumer-warning { display: flex; align-items: center; gap: 6px; padding: 8px 12px; border: 1px solid var(--dsw-alias-border-l2); border-radius: var(--dsw-radius-md); background: var(--dsw-alias-bg-layer-2); }
+.toy-square-card-skeleton .toy-square-info { background: var(--dsw-alias-bg-layer-2); }
+.toy-video-card-skeleton { gap: 6px; }
 .toy-weekly-scroller { display: flex; gap: 12px; overflow-x: auto; padding: 2px 2px 8px; scroll-snap-type: x proximity; }
 .toy-square-card { flex: 0 0 218px; display: flex; flex-direction: column; border: 1px solid var(--dsw-alias-border-l1); border-radius: var(--dsw-radius-md); overflow: hidden; color: inherit; text-decoration: none; background: var(--dsw-alias-bg-layer-1); scroll-snap-align: start; transition: border-color .14s ease, transform .14s ease; }
 .toy-square-card:hover { border-color: var(--dsw-alias-brand-primary); transform: translateY(-2px); }
