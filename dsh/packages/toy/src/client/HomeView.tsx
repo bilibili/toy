@@ -582,7 +582,12 @@ export function HomeView({
               Empty,
               {},
               h('span', {}, copy.homeWorksEmpty),
-              h(Button, { size: 'sm', variant: 'primary', onClick: onPublish }, h(Icon, { name: 'plus' }), copy.onboardingPublishCta),
+              h(
+                'div',
+                { className: 'toy-wall-empty-actions' },
+                h(Button, { size: 'sm', variant: 'primary', onClick: () => onStartAgent(copy.agentCreatePrompt) }, h(Icon, { name: 'chat' }), copy.homeAgentCreate),
+                h(Button, { size: 'sm', onClick: onPublish }, h(Icon, { name: 'plus' }), copy.homeManualPublish),
+              ),
             )
           : h(
               'div',
