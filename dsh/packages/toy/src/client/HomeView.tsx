@@ -15,9 +15,12 @@ import { FEED_MIN_DAYS, loadToyStats, peekFeed, setStatsAccount } from './statsF
 import type { FeedProgress } from './statsFeed.ts'
 import { ConsumerHome } from './ConsumerHome.tsx'
 import { SkillCard } from './SkillCard.tsx'
+import { PlazaSections } from './PlazaSections.tsx'
 import type { Audience } from './audience.ts'
 import { accountSummary } from './statsAggregate.js'
 import type { AccountSummary } from './statsAggregate.js'
+/** Keep the home works wall to two desktop rows. */
+const WALL_LIMIT = 8
 import { Badge, Button, Empty, FailureBanner, Icon, Skeleton } from './ui.tsx'
 import type { AccountView, PlazaCategory, PlazaOfficialVideos, PlazaWeekly, ToySummary } from '../shared/types.ts'
 
@@ -268,7 +271,7 @@ export function HomeView({
 
   /** The works wall: the newest-updated Toys first, capped for the home page. */
   const wall = useMemo<readonly ToySummary[]>(
-    () => [...(toys ?? [])].sort((left, right) => (right.mtime ?? 0) - (left.mtime ?? 0)).slice(0, 12),
+    () => [...(toys ?? [])].sort((left, right) => (right.mtime ?? 0) - (left.mtime ?? 0)).slice(0, WALL_LIMIT),
     [toys],
   )
 
@@ -558,6 +561,9 @@ export function HomeView({
           h(Icon, { name: 'chevronRight', size: 14 }),
         ),
       ),
+      toys !== undefined && toys.length > WALL_LIMIT
+        ? h('div', { className: 'toy-caption' }, copy.homeWorksLimited(toys.length))
+        : null,
       toys === undefined
         ? h(
             'div',
@@ -594,6 +600,16 @@ export function HomeView({
               ),
             ),
     ) : null,
+    h(PlazaSections, {
+      copy,
+      ...(plazaWeekly === undefined ? {} : { weekly: plazaWeekly }),
+      ...(plazaVideos === undefined ? {} : { videos: plazaVideos }),
+      ...(plazaCategories === undefined ? {} : { categories: plazaCategories }),
+      busy: plazaBusy,
+      ...(plazaError === undefined ? {} : { error: plazaError }),
+      onRefresh: onRefreshPlaza,
+      followSpace,
+    }),
   )
 }
 

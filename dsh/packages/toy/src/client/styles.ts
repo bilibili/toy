@@ -396,6 +396,7 @@ const CSS = `
 .toy-dashboard { display: flex; flex-direction: column; gap: 12px; padding: 16px 18px; border: 1px solid var(--dsw-alias-border-l2); border-radius: var(--dsw-radius-lg); background: var(--dsw-alias-bg-layer-1); }
 .toy-dashboard-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
  .toy-hero-skill { margin-top: 2px; }
+.toy-plaza-sections { display: flex; flex-direction: column; gap: 18px; }
 .toy-hero-skill > summary { display: inline-flex; align-items: center; gap: 5px; width: fit-content; cursor: pointer; list-style: none; font-size: 11.5px; color: var(--dsw-alias-label-tertiary); }
 .toy-hero-skill > summary::-webkit-details-marker { display: none; }
 .toy-hero-skill > summary:hover { color: var(--dsw-alias-label-secondary); }
