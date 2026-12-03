@@ -71,7 +71,7 @@ const ZH = {
   installRecheck: '重新检测',
   installRefreshing: '检测中…',
   bundleBinaryMissing: '未检测到 toy CLI，打开完整面板查看安装指引',
-  skillTitle: 'Skill',
+  skillTitle: 'Toy Skill',
   skillInstalled: '已安装',
   skillNotInstalled: '未安装',
   skillManaged: '托管',
@@ -113,8 +113,10 @@ const ZH = {
   // Home
   homeKicker: 'Toy 创作台',
   homeTitle: '把点子变成一个 Toy',
-  homeSubtitle: '上传本地包、生成预览，确认后再提交审核；也可以在「我的 Toy」里更新已发布的作品。',
+  homeSubtitle: '装好 Toy Skill 后，直接在对话里让 Agent 发布或更新；手动表单仍保留作为兜底。',
   homePublish: '发布 / 更新 Toy',
+  homeAgentTitle: '推荐：安装 Toy Skill，用 Agent 发布',
+  homeAgentBody: '装好后直接在对话里让 Agent 发布或更新 Toy；需要手动检查时再用面板，不用手填路径和表单。',
   homeBrowse: '查看我的 Toy',
   homeBrowseSignedIn: (name: string) => `继续创作，${name}`,
 
@@ -538,7 +540,7 @@ const EN: typeof ZH = {
   installRecheck: 'Check again',
   installRefreshing: 'Checking…',
   bundleBinaryMissing: 'toy CLI not found — open the full panel for install steps',
-  skillTitle: 'Skill',
+  skillTitle: 'Toy Skill',
   skillInstalled: 'Installed',
   skillNotInstalled: 'Not installed',
   skillManaged: 'Managed',
@@ -579,8 +581,10 @@ const EN: typeof ZH = {
   // Home
   homeKicker: 'Toy studio',
   homeTitle: 'Turn an idea into a Toy',
-  homeSubtitle: 'Upload a local package, preview it, then submit for review after checking it. Published Toys can be updated from My Toys.',
+  homeSubtitle: 'Install Toy Skill, then ask the agent in chat to publish or update; the manual form stays as a fallback.',
   homePublish: 'Publish / update a Toy',
+  homeAgentTitle: 'Recommended: install Toy Skill and publish through the agent',
+  homeAgentBody: 'Once installed, ask the agent in chat to publish or update a Toy; use the panel for manual checks, without typing paths or forms.',
   homeBrowse: 'Open My Toys',
   homeBrowseSignedIn: (name: string) => `Keep creating, ${name}`,
 

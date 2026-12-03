@@ -395,7 +395,10 @@ const CSS = `
 .toy-home-docs { display: flex; flex-direction: column; gap: 8px; }
 .toy-dashboard { display: flex; flex-direction: column; gap: 12px; padding: 16px 18px; border: 1px solid var(--dsw-alias-border-l2); border-radius: var(--dsw-radius-lg); background: var(--dsw-alias-bg-layer-1); }
 .toy-dashboard-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
-.toy-consumer { display: flex; flex-direction: column; gap: 18px; }
+ .toy-agent-home { display: flex; flex-direction: column; gap: 12px; padding: 16px 18px; border: 1px solid var(--dsw-alias-brand-primary); border-radius: var(--dsw-radius-lg); background: color-mix(in srgb, var(--dsw-alias-brand-primary) 5%, var(--dsw-alias-bg-layer-1)); }
+.toy-agent-home .toy-skill { border: 0; padding: 0; background: transparent; }
+.toy-agent-home-head { display: flex; align-items: flex-start; gap: 8px; color: var(--dsw-alias-brand-primary); }
+.toy-agent-home-head .toy-section-title { color: var(--dsw-alias-label-primary); }
 .toy-consumer-hero { display: flex; flex-direction: column; gap: 10px; padding: 28px 30px; border: 1px solid var(--dsw-alias-border-l2); border-radius: var(--dsw-radius-lg); background: radial-gradient(120% 140% at 80% 10%, color-mix(in srgb, var(--dsw-alias-brand-primary) 12%, transparent), transparent 60%), var(--dsw-alias-bg-layer-1); }
 .toy-consumer-permission { display: flex; flex-direction: row; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; padding: 16px 18px; border: 1px solid var(--dsw-alias-border-l2); border-radius: var(--dsw-radius-lg); background: var(--dsw-alias-bg-layer-1); }
 .toy-consumer-permission-copy { display: flex; flex-direction: column; gap: 4px; max-width: 700px; }

@@ -14,6 +14,7 @@ import type { Copy } from './i18n.ts'
 import { FEED_MIN_DAYS, loadToyStats, peekFeed, setStatsAccount } from './statsFeed.ts'
 import type { FeedProgress } from './statsFeed.ts'
 import { ConsumerHome } from './ConsumerHome.tsx'
+import { SkillCard } from './SkillCard.tsx'
 import type { Audience } from './audience.ts'
 import { accountSummary } from './statsAggregate.js'
 import type { AccountSummary } from './statsAggregate.js'
@@ -369,6 +370,20 @@ export function HomeView({
           account?.user === undefined ? copy.homeBrowse : copy.homeBrowseSignedIn(account.user.name),
         ),
       ),
+    ),
+    h(
+      'section',
+      { className: 'toy-agent-home' },
+      h(
+        'div',
+        { className: 'toy-agent-home-head' },
+        h(Icon, { name: 'terminal', size: 18 }),
+        h('div', {},
+          h('div', { className: 'toy-section-title' }, copy.homeAgentTitle),
+          h('p', { className: 'toy-caption', style: { margin: '3px 0 0' } }, copy.homeAgentBody),
+        ),
+      ),
+      h(SkillCard, { ns, copy, active: true }),
     ),
     toysError !== undefined && toys === undefined
       ? h(
