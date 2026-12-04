@@ -10,6 +10,42 @@
  * @module dsh-toy/argv
  */
 
+import { homedir } from 'node:os'
+import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+/**
+ * Normalize a path pasted into the Web UI or passed by a model.
+ *
+ * Copying a path from a terminal often includes shell quotes (`'/Users/...'`),
+ * and a hand-written path may start with `~`. Both reached the CLI literally
+ * before this helper existed, producing a confusing "path does not exist".
+ * Keep this deliberately small: strip one matching quote pair, accept file
+ * URLs, and expand a leading home shortcut. Do not resolve relative paths;
+ * their base is the host's working directory.
+ * @param {unknown} value
+ * @returns {unknown}
+ */
+export function normalizeHostPath(value) {
+  if (typeof value !== 'string') return value
+  let path = value.trim()
+  if (path.length >= 2) {
+    const first = path[0]
+    const last = path[path.length - 1]
+    if ((first === "'" && last === "'") || (first === '"' && last === '"')) path = path.slice(1, -1).trim()
+  }
+  if (path.startsWith('file://')) {
+    try {
+      path = fileURLToPath(path)
+    } catch {
+      // Leave malformed file URLs for the CLI to reject with its own message.
+    }
+  }
+  if (path === '~') return homedir()
+  if (path.startsWith('~/') || path.startsWith('~\\')) return join(homedir(), path.slice(2))
+  return path
+}
+
 /** Category enum from `toy create --help-json`. */
 export const CATEGORIES = ['GAME', 'INTERACTIVE_PLAY', 'TOOL', 'TEST', 'GUIDE', 'COLLECTION', 'OTHER']
 /** Visibility enum from `toy create --help-json`. */
@@ -68,12 +104,16 @@ export function buildPublishIntent(input) {
     return { error: 'action must be "create" or "update"' }
   }
 
+  const packagePath = normalizeHostPath(input.path)
+  const poster = normalizeHostPath(input.poster)
+  const icon = normalizeHostPath(input.icon)
+
   /** @type {IntentChange[]} */
   const changes = []
   const argv = [action]
-  const hasPackage = typeof input.path === 'string' && input.path !== ''
+  const hasPackage = typeof packagePath === 'string' && packagePath !== ''
 
-  if (hasPackage && /^[-\u0000]/.test(input.path)) {
+  if (hasPackage && /^[-\u0000]/.test(packagePath)) {
     // A positional argument that starts with "-" is parsed by pflag as a flag;
     // a path of literally "--yes" would submit without the confirmation gate.
     return { error: 'path must not start with "-"; pass the real package path (a directory, .zip or .html file)' }
@@ -82,11 +122,11 @@ export function buildPublishIntent(input) {
   if (action === 'create') {
     if (!hasPackage) return { error: 'create needs `path` (a directory, .zip or .html file)' }
     if (input.id !== undefined) return { error: 'create does not take an id; use action "update" to change an existing Toy' }
-    argv.push(input.path)
+    argv.push(packagePath)
   } else {
     if (!Number.isInteger(input.id) || input.id <= 0) return { error: 'update needs a positive integer `id` (see toy_list)' }
     argv.push(String(input.id))
-    if (hasPackage) argv.push(input.path)
+    if (hasPackage) argv.push(packagePath)
   }
 
   if (input.title !== undefined) {
@@ -122,7 +162,7 @@ export function buildPublishIntent(input) {
     return { error: 'visibility "password" requires accessPassword' }
   }
   if (action === 'update' && !hasPackage
-    && input.title === undefined && input.poster === undefined && input.icon === undefined
+    && input.title === undefined && poster === undefined && icon === undefined
     && input.category === undefined && input.visibility === undefined && input.accessPassword === undefined
     && input.theme === undefined && input.watermark === undefined && input.activity === undefined) {
     return { error: 'update without `path` needs at least one metadata change (title, poster, icon, category, visibility, accessPassword, theme, watermark, activity)' }
@@ -134,11 +174,11 @@ export function buildPublishIntent(input) {
     changes.push({ field: flag, value: display })
   }
 
-  if (hasPackage) changes.push({ field: 'package', value: input.path })
+  if (hasPackage) changes.push({ field: 'package', value: packagePath })
   stringFlag('title', input.title)
   stringFlag('slug', input.slug)
-  stringFlag('poster', input.poster)
-  stringFlag('icon', input.icon)
+  stringFlag('poster', poster)
+  stringFlag('icon', icon)
   stringFlag('category', input.category)
   stringFlag('visibility', input.visibility)
   // Never echo the secret into the wire payload, the UI, or a model transcript.
@@ -171,7 +211,7 @@ export function buildPublishIntent(input) {
       changes,
       hasPackage,
       id: action === 'update' ? String(input.id) : null,
-      path: hasPackage ? input.path : null,
+      path: hasPackage ? packagePath : null,
       title: input.title ?? null,
       slug: input.slug ?? null,
     },

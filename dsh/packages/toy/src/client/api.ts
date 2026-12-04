@@ -19,6 +19,9 @@ import type {
   ActionResult,
   HistoryClearTicket,
   HistoryRecord,
+  PlazaCategory,
+  PlazaOfficialVideos,
+  PlazaWeekly,
   PublishInput,
   PublishPreparation,
   SkillActionResult,
@@ -40,6 +43,9 @@ export interface ToyNamespace {
   listToys(page: number, size: number): Promise<unknown>
   stats(id: number, days: number, start: string, end: string): Promise<unknown>
   notifications(category: number): Promise<unknown>
+  plazaWeekly(): Promise<unknown>
+  plazaOfficialVideos(limit: number): Promise<unknown>
+  plazaCategories(): Promise<unknown>
   history(path: string): Promise<unknown>
   prepareHistoryClear(): Promise<unknown>
   clearHistory(token: string): Promise<unknown>
@@ -128,6 +134,11 @@ export async function call<T>(operation: string, invoke: () => Promise<unknown>)
   if (isEnvelopeFailure(raw)) return { ok: false, failure: toFailure(raw) }
   return { ok: true, value: unwrap<T>(raw) }
 }
+
+/** Public content endpoint business values. */
+export type PlazaWeeklyResult = PlazaWeekly
+export type PlazaVideosResult = PlazaOfficialVideos
+export type PlazaCategoriesResult = readonly PlazaCategory[]
 
 /** The account endpoint's business value, kept for callers that need the type. */
 export type AccountResult = AccountView

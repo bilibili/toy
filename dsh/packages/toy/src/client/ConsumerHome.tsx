@@ -1,27 +1,44 @@
 /**
  * The consumer-facing home for signed-out users and signed-in accounts without
- * published Toys. It exposes the Toy square, the official account video feed and
- * the creator entry, using the curated snapshot in `content.ts` (the data feed
- * is a later iteration).
+ * published Toys. Hero and permission actions live here; the public Toy-square
+ * modules are shared with the creator home through `PlazaSections`.
  */
 
 import { createElement as h } from 'react'
 import type { ReactNode } from 'react'
 
+import type { Failure } from './api.ts'
 import type { Audience } from './audience.ts'
-import { OFFICIAL_VIDEOS, TOY_OFFICIAL, WEEKLY_EDITION, WEEKLY_TOYS } from './content.ts'
 import type { Copy } from './i18n.ts'
 import { TOY_LINKS } from './links.ts'
+import { PlazaSections } from './PlazaSections.tsx'
+import type { PlazaCategory, PlazaOfficialVideos, PlazaWeekly } from '../shared/types.ts'
 import { Button, ExternalLink, Icon } from './ui.tsx'
 
 export function ConsumerHome({
   copy,
   audience,
   onLogin,
+  onStartAgent,
+  weekly,
+  videos,
+  categories,
+  busy,
+  error,
+  onRefresh,
+  followSpace,
 }: {
   readonly copy: Copy
   readonly audience: 'anonymous' | 'visitor'
   readonly onLogin: () => void
+  readonly onStartAgent: (prompt: string) => void
+  readonly weekly?: PlazaWeekly
+  readonly videos?: PlazaOfficialVideos
+  readonly categories?: readonly PlazaCategory[]
+  readonly busy: boolean
+  readonly error?: Failure
+  readonly onRefresh: () => void
+  readonly followSpace: string
 }): ReactNode {
   const anonymous = audience === 'anonymous'
   return h(
@@ -57,72 +74,20 @@ export function ConsumerHome({
           h(
             'div',
             { className: 'toy-consumer-permission-actions' },
+            h(Button, { variant: 'primary', onClick: () => onStartAgent(copy.agentCreatePrompt) }, h(Icon, { name: 'chat' }), copy.homeAgentCreate),
             h(ExternalLink, { className: 'toy-btn', href: TOY_LINKS.publish, label: copy.consumerCreateCta }),
             h(ExternalLink, { className: 'toy-btn', href: TOY_LINKS.apply, label: copy.consumerApplyCta }),
           ),
         ),
-    h(
-      'section',
-      { className: 'toy-consumer-section' },
-      h(
-        'div',
-        { className: 'toy-consumer-head' },
-        h('div', {},
-          h('div', { className: 'toy-section-title' }, copy.consumerWeeklyNo(WEEKLY_EDITION)),
-          h('div', { className: 'toy-caption' }, copy.consumerWeeklyHint),
-        ),
-        h(ExternalLink, { className: 'toy-btn', href: TOY_LINKS.square, label: copy.consumerViewAll }),
-      ),
-      h(
-        'div',
-        { className: 'toy-weekly-scroller' },
-        WEEKLY_TOYS.map((toy) =>
-          h(
-            'a',
-            { key: toy.url, className: 'toy-square-card', href: toy.url, target: '_blank', rel: 'noreferrer' },
-            h('span', { className: 'toy-square-cover' },
-              h('img', { src: toy.poster, alt: toy.title, loading: 'lazy', referrerPolicy: 'no-referrer' }),
-            ),
-            h('span', { className: 'toy-square-info' },
-              h('img', { className: 'toy-square-bg', src: toy.poster, alt: '', 'aria-hidden': true, loading: 'lazy', referrerPolicy: 'no-referrer' }),
-              h('span', { className: 'toy-square-tint', 'aria-hidden': true }),
-              h('span', { className: 'toy-square-body' },
-                h('span', { className: 'toy-square-title', title: toy.title }, toy.title),
-                h('span', { className: 'toy-square-meta' }, `${toy.category} · ${toy.author} · ${copy.consumerPlays(toy.plays)}`),
-              ),
-            ),
-          ),
-        ),
-      ),
-    ),
-    h(
-      'section',
-      { className: 'toy-consumer-section' },
-      h(
-        'div',
-        { className: 'toy-consumer-head' },
-        h('div', {},
-          h('div', { className: 'toy-section-title' }, copy.consumerVideos),
-          h('div', { className: 'toy-caption' }, copy.consumerVideosHint),
-        ),
-        h(ExternalLink, { className: 'toy-btn', href: TOY_OFFICIAL.space, label: copy.consumerFollow }),
-      ),
-      h(
-        'div',
-        { className: 'toy-video-grid' },
-        OFFICIAL_VIDEOS.map((video) =>
-          h(
-            'a',
-            { key: video.url, className: 'toy-video-card', href: video.url, target: '_blank', rel: 'noreferrer' },
-            h('span', { className: 'toy-video-cover' },
-              h('img', { src: video.cover, alt: video.title, loading: 'lazy', referrerPolicy: 'no-referrer' }),
-              h('span', { className: 'toy-video-duration' }, video.duration),
-            ),
-            h('span', { className: 'toy-video-title', title: video.title }, video.title),
-            h('span', { className: 'toy-video-meta' }, copy.consumerViews(video.views), h('span', {}, ' · '), video.published),
-          ),
-        ),
-      ),
-    ),
+    h(PlazaSections, {
+      copy,
+      ...(weekly === undefined ? {} : { weekly }),
+      ...(videos === undefined ? {} : { videos }),
+      ...(categories === undefined ? {} : { categories }),
+      busy,
+      ...(error === undefined ? {} : { error }),
+      onRefresh,
+      followSpace,
+    }),
   )
 }

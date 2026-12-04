@@ -13,6 +13,9 @@ import type {
   CliUpgradeResult,
   HistoryRecord,
   NotifyFeed,
+  PlazaCategory,
+  PlazaOfficialVideos,
+  PlazaWeekly,
   PublishInput,
   PublishPreparation,
   SkillActionResult,
@@ -119,6 +122,12 @@ export interface ToyService {
   stats(id: number, window: StatsWindow): Promise<ToyStats>
   /** Creator notifications, read-only; never changes the platform unread state. */
   notifications(category: number): Promise<NotifyFeed>
+  /** Public Toy square weekly issue; no login required. */
+  plazaWeekly(): Promise<PlazaWeekly>
+  /** Public latest official-account videos; no login required. */
+  plazaOfficialVideos(limit: number): Promise<PlazaOfficialVideos>
+  /** Public square category dictionary; no login required. */
+  plazaCategories(): Promise<readonly PlazaCategory[]>
   /** `toy upgrade --check`: current/latest CLI version, without changing anything. */
   cliUpdateCheck(): Promise<CliUpdateView>
   /** Run `toy upgrade` after the page's explicit confirmation. */

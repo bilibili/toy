@@ -14,11 +14,16 @@ import type { Copy } from './i18n.ts'
 import { FEED_MIN_DAYS, loadToyStats, peekFeed, setStatsAccount } from './statsFeed.ts'
 import type { FeedProgress } from './statsFeed.ts'
 import { ConsumerHome } from './ConsumerHome.tsx'
+import { SkillCard } from './SkillCard.tsx'
+import { PlazaSections } from './PlazaSections.tsx'
 import type { Audience } from './audience.ts'
 import { accountSummary } from './statsAggregate.js'
 import type { AccountSummary } from './statsAggregate.js'
 import { Badge, Button, Empty, FailureBanner, Icon, Skeleton } from './ui.tsx'
-import type { AccountView, ToySummary } from '../shared/types.ts'
+import type { AccountView, PlazaCategory, PlazaOfficialVideos, PlazaWeekly, ToySummary } from '../shared/types.ts'
+
+/** Keep the home works wall to two desktop rows. */
+const WALL_LIMIT = 8
 
 /** One KPI card in the dashboard. */
 function DashCard({
@@ -162,10 +167,18 @@ export function HomeView({
   onStatsToy,
   onUpdateToy,
   onLogin,
+  onStartAgent,
   accountError,
   onRetryAccount,
   toysError,
   onRetryToys,
+  plazaWeekly,
+  plazaVideos,
+  plazaCategories,
+  plazaBusy,
+  plazaError,
+  onRefreshPlaza,
+  followSpace,
   onNavigate,
 }: {
   readonly copy: Copy
@@ -184,11 +197,19 @@ export function HomeView({
   readonly onUpdateToy: (toy: ToySummary) => void
   /** Start the B站 OAuth login. */
   readonly onLogin: () => void
+  readonly onStartAgent: (prompt: string) => void
   /** The catalogue load failure, when the first `mylist` attempt failed. */
   readonly toysError?: Failure
   readonly onRetryToys?: () => void
   readonly accountError?: Failure
   readonly onRetryAccount?: () => void
+  readonly plazaWeekly?: PlazaWeekly
+  readonly plazaVideos?: PlazaOfficialVideos
+  readonly plazaCategories?: readonly PlazaCategory[]
+  readonly plazaBusy: boolean
+  readonly plazaError?: Failure
+  readonly onRefreshPlaza: () => void
+  readonly followSpace: string
   readonly onNavigate: (target: 'publish' | 'toys' | 'stats' | 'history' | 'notify' | 'forum' | 'support' | 'info') => void
 }): ReactNode {
   const [summary, setSummary] = useState<AccountSummary | undefined>(undefined)
@@ -196,6 +217,8 @@ export function HomeView({
   const [progress, setProgress] = useState<FeedProgress | undefined>(undefined)
   const [error, setError] = useState<Failure | undefined>(undefined)
   const [tick, setTick] = useState(0)
+  /** The Skill section starts collapsed; its card loads status only when opened. */
+  const [skillOpen, setSkillOpen] = useState(false)
   const seq = useRef(0)
   /** Set by the Refresh button so the next load skips both cache layers. */
   const forceNext = useRef(false)
@@ -251,7 +274,7 @@ export function HomeView({
 
   /** The works wall: the newest-updated Toys first, capped for the home page. */
   const wall = useMemo<readonly ToySummary[]>(
-    () => [...(toys ?? [])].sort((left, right) => (right.mtime ?? 0) - (left.mtime ?? 0)).slice(0, 12),
+    () => [...(toys ?? [])].sort((left, right) => (right.mtime ?? 0) - (left.mtime ?? 0)).slice(0, WALL_LIMIT),
     [toys],
   )
 
@@ -315,7 +338,21 @@ export function HomeView({
     )
   }
 
-  if (audience !== 'creator') return h(ConsumerHome, { copy, audience, onLogin })
+  if (audience !== 'creator') {
+    return h(ConsumerHome, {
+      copy,
+      audience,
+      onLogin,
+      onStartAgent,
+      ...(plazaWeekly === undefined ? {} : { weekly: plazaWeekly }),
+      ...(plazaVideos === undefined ? {} : { videos: plazaVideos }),
+      ...(plazaCategories === undefined ? {} : { categories: plazaCategories }),
+      busy: plazaBusy,
+      ...(plazaError === undefined ? {} : { error: plazaError }),
+      onRefresh: onRefreshPlaza,
+      followSpace,
+    })
+  }
 
   return h(
     'div',
@@ -331,16 +368,31 @@ export function HomeView({
         { className: 'toy-hero-actions' },
         h(
           'button',
-          { type: 'button', className: 'toy-btn toy-hero-cta', 'data-variant': 'primary', onClick: onPublish },
-          h(Icon, { name: 'plus', size: 18 }),
-          copy.homePublish,
+          { type: 'button', className: 'toy-btn toy-hero-cta', 'data-variant': 'primary', onClick: () => onStartAgent(copy.agentPublishPrompt) },
+          h(Icon, { name: 'chat', size: 18 }),
+          copy.homeAgentPublish,
         ),
         h(
           'button',
-          { type: 'button', className: 'toy-btn toy-hero-secondary', onClick: () => onNavigate('toys') },
-          h(Icon, { name: 'box', size: 15 }),
-          account?.user === undefined ? copy.homeBrowse : copy.homeBrowseSignedIn(account.user.name),
+          { type: 'button', className: 'toy-btn toy-hero-secondary', onClick: onPublish },
+          h(Icon, { name: 'plus', size: 15 }),
+          copy.homeManualPublish,
         ),
+        h(
+          'button',
+          { type: 'button', className: 'toy-btn toy-hero-secondary', onClick: () => onStartAgent(copy.agentCreatePrompt) },
+          h(Icon, { name: 'terminal', size: 15 }),
+          copy.homeAgentCreate,
+        ),
+      ),
+      h(
+        'details',
+        {
+          className: 'toy-hero-skill',
+          onToggle: (event: { readonly currentTarget: HTMLDetailsElement }) => setSkillOpen(event.currentTarget.open),
+        },
+        h('summary', {}, h(Icon, { name: 'info', size: 14 }), copy.homeSkillDetails),
+        h(SkillCard, { ns, copy, active: skillOpen }),
       ),
     ),
     toysError !== undefined && toys === undefined
@@ -515,6 +567,9 @@ export function HomeView({
           h(Icon, { name: 'chevronRight', size: 14 }),
         ),
       ),
+      toys !== undefined && toys.length > WALL_LIMIT
+        ? h('div', { className: 'toy-caption' }, copy.homeWorksLimited(toys.length))
+        : null,
       toys === undefined
         ? h(
             'div',
@@ -533,7 +588,12 @@ export function HomeView({
               Empty,
               {},
               h('span', {}, copy.homeWorksEmpty),
-              h(Button, { size: 'sm', variant: 'primary', onClick: onPublish }, h(Icon, { name: 'plus' }), copy.onboardingPublishCta),
+              h(
+                'div',
+                { className: 'toy-wall-empty-actions' },
+                h(Button, { size: 'sm', variant: 'primary', onClick: () => onStartAgent(copy.agentCreatePrompt) }, h(Icon, { name: 'chat' }), copy.homeAgentCreate),
+                h(Button, { size: 'sm', onClick: onPublish }, h(Icon, { name: 'plus' }), copy.homeManualPublish),
+              ),
             )
           : h(
               'div',
@@ -551,6 +611,16 @@ export function HomeView({
               ),
             ),
     ) : null,
+    h(PlazaSections, {
+      copy,
+      ...(plazaWeekly === undefined ? {} : { weekly: plazaWeekly }),
+      ...(plazaVideos === undefined ? {} : { videos: plazaVideos }),
+      ...(plazaCategories === undefined ? {} : { categories: plazaCategories }),
+      busy: plazaBusy,
+      ...(plazaError === undefined ? {} : { error: plazaError }),
+      onRefresh: onRefreshPlaza,
+      followSpace,
+    }),
   )
 }
 

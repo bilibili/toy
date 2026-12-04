@@ -395,13 +395,23 @@ const CSS = `
 .toy-home-docs { display: flex; flex-direction: column; gap: 8px; }
 .toy-dashboard { display: flex; flex-direction: column; gap: 12px; padding: 16px 18px; border: 1px solid var(--dsw-alias-border-l2); border-radius: var(--dsw-radius-lg); background: var(--dsw-alias-bg-layer-1); }
 .toy-dashboard-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
-.toy-consumer { display: flex; flex-direction: column; gap: 18px; }
+ .toy-hero-skill { margin-top: 2px; }
+.toy-plaza-sections { display: flex; flex-direction: column; gap: 18px; }
+.toy-hero-skill > summary { display: inline-flex; align-items: center; gap: 5px; width: fit-content; cursor: pointer; list-style: none; font-size: 11.5px; color: var(--dsw-alias-label-tertiary); }
+.toy-hero-skill > summary::-webkit-details-marker { display: none; }
+.toy-hero-skill > summary:hover { color: var(--dsw-alias-label-secondary); }
+.toy-hero-skill[open] > summary { margin-bottom: 8px; }
+.toy-hero-skill .toy-skill { padding: 12px 14px; background: var(--dsw-alias-bg-layer-1); }
 .toy-consumer-hero { display: flex; flex-direction: column; gap: 10px; padding: 28px 30px; border: 1px solid var(--dsw-alias-border-l2); border-radius: var(--dsw-radius-lg); background: radial-gradient(120% 140% at 80% 10%, color-mix(in srgb, var(--dsw-alias-brand-primary) 12%, transparent), transparent 60%), var(--dsw-alias-bg-layer-1); }
 .toy-consumer-permission { display: flex; flex-direction: row; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; padding: 16px 18px; border: 1px solid var(--dsw-alias-border-l2); border-radius: var(--dsw-radius-lg); background: var(--dsw-alias-bg-layer-1); }
 .toy-consumer-permission-copy { display: flex; flex-direction: column; gap: 4px; max-width: 700px; }
 .toy-consumer-permission-actions { display: flex; gap: 8px; flex-wrap: wrap; }
 .toy-consumer-section { display: flex; flex-direction: column; gap: 12px; padding: 16px 18px; border: 1px solid var(--dsw-alias-border-l2); border-radius: var(--dsw-radius-lg); background: var(--dsw-alias-bg-layer-1); }
 .toy-consumer-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.toy-consumer-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.toy-consumer-warning { display: flex; align-items: center; gap: 6px; padding: 8px 12px; border: 1px solid var(--dsw-alias-border-l2); border-radius: var(--dsw-radius-md); background: var(--dsw-alias-bg-layer-2); }
+.toy-square-card-skeleton .toy-square-info { background: var(--dsw-alias-bg-layer-2); }
+.toy-video-card-skeleton { gap: 6px; }
 .toy-weekly-scroller { display: flex; gap: 12px; overflow-x: auto; padding: 2px 2px 8px; scroll-snap-type: x proximity; }
 .toy-square-card { flex: 0 0 218px; display: flex; flex-direction: column; border: 1px solid var(--dsw-alias-border-l1); border-radius: var(--dsw-radius-md); overflow: hidden; color: inherit; text-decoration: none; background: var(--dsw-alias-bg-layer-1); scroll-snap-align: start; transition: border-color .14s ease, transform .14s ease; }
 .toy-square-card:hover { border-color: var(--dsw-alias-brand-primary); transform: translateY(-2px); }
@@ -427,6 +437,7 @@ const CSS = `
 .toy-dash-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .toy-dash-value { font-size: 24px; font-weight: 650; letter-spacing: .2px; font-variant-numeric: tabular-nums; }
 .toy-dash-sub { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 11px; color: var(--dsw-alias-label-tertiary); }
+.toy-wall-empty-actions { display: flex; align-items: center; justify-content: center; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
 .toy-works { display: flex; flex-direction: column; gap: 12px; padding: 16px 18px; border: 1px solid var(--dsw-alias-border-l2); border-radius: var(--dsw-radius-lg); background: var(--dsw-alias-bg-layer-1); }
 .toy-works-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .toy-wall-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 14px; }

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { buildPublishIntent, describeIntent } from '../src/argv.js'
+import { buildPublishIntent, describeIntent, normalizeHostPath } from '../src/argv.js'
 
 test('builds a create argv without --yes and with the package path first', () => {
   const { intent } = buildPublishIntent({
@@ -73,4 +73,18 @@ test('never echoes the access password into changes or the summary', () => {
   const wire = JSON.stringify({ changes: intent.changes, summary: describeIntent(intent) })
   assert.equal(wire.includes('super-secret-123'), false)
   assert.ok(intent.changes.some(change => change.field === 'access-password' && change.value === '••••'))
+})
+
+test('normalizes shell-quoted, file-URL and home-relative host paths', () => {
+  assert.equal(normalizeHostPath("'/tmp/my toy.zip'"), '/tmp/my toy.zip')
+  assert.equal(normalizeHostPath('"/tmp/my toy.zip"'), '/tmp/my toy.zip')
+  assert.equal(normalizeHostPath('file:///tmp/my%20toy.zip'), '/tmp/my toy.zip')
+  assert.equal(normalizeHostPath('~/Desktop/my toy.zip'), `${process.env.HOME}/Desktop/my toy.zip`)
+  assert.equal(normalizeHostPath('  /tmp/plain  '), '/tmp/plain')
+})
+
+test('passes a pasted quoted package path to the CLI without the quotes', () => {
+  const { intent } = buildPublishIntent({ action: 'create', path: "'/tmp/my toy.zip'", title: 'x', slug: 'x' })
+  assert.equal(intent.argv[1], '/tmp/my toy.zip')
+  assert.equal(intent.path, '/tmp/my toy.zip')
 })

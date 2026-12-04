@@ -20,6 +20,9 @@ import type {
   HistoryClearTicket,
   HistoryRecord,
   NotifyFeed,
+  PlazaCategory,
+  PlazaOfficialVideos,
+  PlazaWeekly,
   PublishInput,
   PublishPreparation,
   SkillActionResult,
@@ -110,6 +113,24 @@ export class ToyController extends TypertRemoteService {
   @Remote('notifications')
   async notifications(category: number): Promise<NotifyFeed> {
     return await this.service.notifications(category)
+  }
+
+  /** Public Toy square weekly issue; no login required. */
+  @Remote('plazaWeekly')
+  async plazaWeekly(): Promise<PlazaWeekly> {
+    return await this.service.plazaWeekly()
+  }
+
+  /** Public official-account videos; no login required. */
+  @Remote('plazaOfficialVideos')
+  async plazaOfficialVideos(limit: number): Promise<PlazaOfficialVideos> {
+    return await this.service.plazaOfficialVideos(limit)
+  }
+
+  /** Public square category dictionary; no login required. */
+  @Remote('plazaCategories')
+  async plazaCategories(): Promise<readonly PlazaCategory[]> {
+    return await this.service.plazaCategories()
   }
 
   /** Local publish/update history; an empty path means all records. */
