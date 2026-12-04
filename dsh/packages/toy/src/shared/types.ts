@@ -348,7 +348,7 @@ export interface PlazaOfficialVideo {
 /** Latest videos from the official account. */
 export interface PlazaOfficialVideos {
   /** The account the CLI currently treats as official; never hardcode it in the page. */
-  readonly followMid: number
+  readonly officialMid: number
   readonly page: number
   readonly pageSize: number
   readonly hasMore: boolean

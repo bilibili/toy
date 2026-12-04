@@ -9,16 +9,22 @@
 import { createElement as h } from 'react'
 import type { ReactNode } from 'react'
 
+import { formatCount } from './api.ts'
 import type { Failure } from './api.ts'
 import type { Copy } from './i18n.ts'
 import { TOY_LINKS } from './links.ts'
 import type { PlazaCategory, PlazaOfficialVideos, PlazaWeekly } from '../shared/types.ts'
 import { Button, Empty, ExternalLink, FailureBanner, Icon } from './ui.tsx'
 
-function formatCount(value: number | undefined): string {
-  if (value === undefined || !Number.isFinite(value) || value < 0) return '—'
-  if (value >= 10000) return `${(value / 10000).toFixed(1).replace(/\.0$/, '')}w`
-  return String(value)
+/** Only http(s) links are clickable; the plaza payload comes from the server. */
+function safeLink(value: string): string | undefined {
+  if (value === '') return undefined
+  try {
+    const url = new URL(value, 'https://www.bilibili.com')
+    return url.protocol === 'http:' || url.protocol === 'https:' ? url.href : undefined
+  } catch {
+    return undefined
+  }
 }
 
 function formatDuration(seconds: number): string {
@@ -139,7 +145,7 @@ export function PlazaSections({
               weekly.items.map((toy) =>
                 h(
                   'a',
-                  { key: `${toy.id}:${toy.url}`, className: 'toy-square-card', href: toy.url, target: '_blank', rel: 'noreferrer' },
+                  { key: `${toy.id}:${toy.url}`, className: 'toy-square-card', href: safeLink(toy.url), target: '_blank', rel: 'noreferrer' },
                   h('span', { className: 'toy-square-cover' },
                     toy.posterUrl === undefined ? null : h('img', { src: toy.posterUrl, alt: toy.title, loading: 'lazy', referrerPolicy: 'no-referrer' }),
                   ),
@@ -179,7 +185,7 @@ export function PlazaSections({
               videos.items.map((video) =>
                 h(
                   'a',
-                  { key: video.bvid !== '' ? video.bvid : `${video.aid}:${video.url}`, className: 'toy-video-card', href: video.url, target: '_blank', rel: 'noreferrer' },
+                  { key: video.bvid !== '' ? video.bvid : `${video.aid}:${video.url}`, className: 'toy-video-card', href: safeLink(video.url), target: '_blank', rel: 'noreferrer' },
                   h('span', { className: 'toy-video-cover' },
                     video.cover === undefined ? null : h('img', { src: video.cover, alt: video.title, loading: 'lazy', referrerPolicy: 'no-referrer' }),
                     formatDuration(video.duration) === '' ? null : h('span', { className: 'toy-video-duration' }, formatDuration(video.duration)),

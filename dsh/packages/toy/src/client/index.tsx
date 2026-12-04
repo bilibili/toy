@@ -51,7 +51,7 @@ interface LayoutService {
 
 /** The shell's new-session entry point; it can prefill the composer. */
 interface UiWorkspaceService {
-  startSession(workspaceId?: string, options?: { readonly prompt?: string; readonly whenDraftExists?: 'append' }): void
+  startSession(workspaceId?: string, options?: { readonly prompt?: string }): void
 }
 
 interface ClientContext {
@@ -77,7 +77,10 @@ export function resolveStartAgent(ctx: ClientContext): (prompt: string) => boole
         void navigator.clipboard?.writeText(prompt)
         return false
       }
-      workspace.startSession(undefined, { prompt, whenDraftExists: 'append' })
+      // DSH applies `prompt` to the new or reused blank Session. When that
+      // Session already holds a draft the shell preserves it and skips the
+      // prompt; the plugin never clears a user's draft.
+      workspace.startSession(undefined, { prompt })
       return true
     } catch {
       void navigator.clipboard?.writeText(prompt)

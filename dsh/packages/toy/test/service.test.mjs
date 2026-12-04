@@ -614,7 +614,7 @@ test('maps the plaza weekly, official-video and category payloads', async () => 
   })
 
   const videos = await svc.plazaOfficialVideos(3)
-  assert.equal(videos.followMid, 1211412540)
+  assert.equal(videos.officialMid, 1211412540)
   assert.equal(videos.items[0]?.bvid, 'BV1fake')
   assert.equal(videos.items[0]?.cover, 'https://example.com/cover.jpg')
 
@@ -622,8 +622,7 @@ test('maps the plaza weekly, official-video and category payloads', async () => 
   assert.deepEqual(categories, [{ code: 'ALL', label: '全部' }, { code: 'GAME', label: '游戏' }])
 })
 
-test('accepts the pre-0.8.1 follow_mid official-video key', async () => {
-  const svc = service({ config: { env: { FAKE_TOY_LEGACY_FOLLOW_MID: '1' } } })
-  const videos = await svc.plazaOfficialVideos(3)
-  assert.equal(videos.followMid, 1211412540)
+test('rejects an official-video payload without a positive official mid', async () => {
+  const svc = service({ config: { env: { FAKE_TOY_OFFICIAL_MID: '0' } } })
+  await assert.rejects(svc.plazaOfficialVideos(3), /plaza official-videos/)
 })

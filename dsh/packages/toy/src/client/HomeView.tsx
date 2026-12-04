@@ -19,10 +19,11 @@ import { PlazaSections } from './PlazaSections.tsx'
 import type { Audience } from './audience.ts'
 import { accountSummary } from './statsAggregate.js'
 import type { AccountSummary } from './statsAggregate.js'
-/** Keep the home works wall to two desktop rows. */
-const WALL_LIMIT = 8
 import { Badge, Button, Empty, FailureBanner, Icon, Skeleton } from './ui.tsx'
 import type { AccountView, PlazaCategory, PlazaOfficialVideos, PlazaWeekly, ToySummary } from '../shared/types.ts'
+
+/** Keep the home works wall to two desktop rows. */
+const WALL_LIMIT = 8
 
 /** One KPI card in the dashboard. */
 function DashCard({
@@ -216,6 +217,8 @@ export function HomeView({
   const [progress, setProgress] = useState<FeedProgress | undefined>(undefined)
   const [error, setError] = useState<Failure | undefined>(undefined)
   const [tick, setTick] = useState(0)
+  /** The Skill section starts collapsed; its card loads status only when opened. */
+  const [skillOpen, setSkillOpen] = useState(false)
   const seq = useRef(0)
   /** Set by the Refresh button so the next load skips both cache layers. */
   const forceNext = useRef(false)
@@ -384,9 +387,12 @@ export function HomeView({
       ),
       h(
         'details',
-        { className: 'toy-hero-skill' },
+        {
+          className: 'toy-hero-skill',
+          onToggle: (event: { readonly currentTarget: HTMLDetailsElement }) => setSkillOpen(event.currentTarget.open),
+        },
         h('summary', {}, h(Icon, { name: 'info', size: 14 }), copy.homeSkillDetails),
-        h(SkillCard, { ns, copy, active: true }),
+        h(SkillCard, { ns, copy, active: skillOpen }),
       ),
     ),
     toysError !== undefined && toys === undefined

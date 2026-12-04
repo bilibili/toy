@@ -133,9 +133,10 @@ if (argv[0] === 'plaza') {
     process.exit(0)
   }
   if (argv[1] === 'official-videos') {
-    const key = process.env.FAKE_TOY_LEGACY_FOLLOW_MID === '1' ? 'follow_mid' : 'official_mid'
+    // FAKE_TOY_OFFICIAL_MID lets the suite exercise an invalid official mid.
+    const officialMid = Number(process.env.FAKE_TOY_OFFICIAL_MID ?? 1211412540)
     process.stdout.write(`${JSON.stringify({
-      [key]: 1211412540,
+      official_mid: officialMid,
       pn: 1,
       ps: Number(nextTo('--limit') ?? 10),
       has_more: false,

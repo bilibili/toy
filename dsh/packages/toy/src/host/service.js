@@ -46,8 +46,8 @@ function httpsUrl(value) {
 /** @param {unknown} data @param {string} command */
 function plazaShapeError(data, command) {
   return Object.assign(
-    new Error(`toy CLI did not return plaza data for \`${command}\`; upgrade the CLI to >= v0.8.0`),
-    { cliError: { kind: 'cli-too-old', message: 'the installed toy CLI predates plaza support', hint: 'run `toy upgrade` on the host, then refresh' } },
+    new Error(`toy CLI did not return plaza data for \`${command}\`; upgrade the CLI to >= v0.8.1`),
+    { cliError: { kind: 'cli', message: 'the installed toy CLI does not support plaza data', hint: 'run `toy upgrade` on the host, then refresh' } },
   )
 }
 
@@ -571,12 +571,13 @@ export function createToyService(config, logger = {}) {
       const result = await cli.runJson(['plaza', 'official-videos', '--limit', String(Math.min(requested, 50))])
       if (!result.ok) throw throwCli(result, 'plaza official-videos failed')
       const data = result.data ?? {}
-      // v0.8.1 renamed follow_mid to official_mid; accept both so the plugin
-      // keeps working across the CLI patch release.
-      const followMid = typeof data.official_mid === 'number' ? data.official_mid : data.follow_mid
-      if (typeof followMid !== 'number' || !Array.isArray(data.list)) throw plazaShapeError(data, 'plaza official-videos')
+      // v0.8.1+ reports the official account as `official_mid`.
+      const officialMid = data.official_mid
+      if (typeof officialMid !== 'number' || !Number.isFinite(officialMid) || officialMid <= 0 || !Array.isArray(data.list)) {
+        throw plazaShapeError(data, 'plaza official-videos')
+      }
       return {
-        followMid,
+        officialMid,
         page: typeof data.pn === 'number' ? data.pn : 1,
         pageSize: typeof data.ps === 'number' ? data.ps : Math.min(requested, 50),
         hasMore: data.has_more === true,

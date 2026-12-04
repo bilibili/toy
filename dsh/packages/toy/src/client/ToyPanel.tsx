@@ -53,7 +53,7 @@ const FETCH_SIZE = 50
 /** Official-account videos requested for the consumer home. */
 const PLAZA_VIDEO_LIMIT = 10
 /** Fallback follow target while the public feed is loading. */
-const DEFAULT_FOLLOW_MID = 1211412540
+const DEFAULT_OFFICIAL_MID = 1211412540
 /** Safety stop for the catalogue load: 20 calls × 50 = 1000 Toys. */
 const MAX_FETCH_PAGES = 20
 
@@ -366,7 +366,7 @@ export function ToyPanel({
   const loggedIn = account?.loggedIn === true && account.user !== undefined
   // Do not guess an identity before either account or catalogue is ready.
   const publishedCount = catalogue?.items.filter((toy) => statusBucket(toy.status) === 'published').length ?? 0
-  const followSpace = `https://space.bilibili.com/${plazaVideos?.followMid ?? DEFAULT_FOLLOW_MID}`
+  const followSpace = `https://space.bilibili.com/${plazaVideos?.officialMid ?? DEFAULT_OFFICIAL_MID}`
   const realAudience: Audience =
     account === undefined || (account.loggedIn === true && catalogue === undefined)
       ? 'unknown'

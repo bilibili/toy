@@ -107,7 +107,7 @@ so the main surface stays focused on creating.
 
 The header shows the signed-in user and uid, an inverse-color **follow** link to the
 哔哩哔哩Toy account, and the CLI binary/version in **维护**. The weekly-pick and official-video cards use `toy plaza weekly` and
-`toy plaza official-videos` (toy CLI >= v0.8.0; v0.8.1 verified); the panel no longer ships a
+`toy plaza official-videos` (toy CLI >= v0.8.1); the panel no longer ships a
 static content snapshot. Review support and the Q&A forum open externally in the browser.
 
 The access password is sent only to the CLI when publishing/updating: it is
