@@ -103,6 +103,7 @@ skills/
       error-codes.md
     scripts/
       toy_doctor.py       # zero-dependency static preflight for Toy packages
+tests/                    # stdlib unittest regressions for toy_doctor.py (not shipped with the skill)
 dsh/
   package.json            # private pnpm workspace (build/test toolchain)
   packages/toy/           # @bilibili/dsh-toy bundle: host, Web UI, tests
@@ -115,6 +116,7 @@ dsh/
 ```sh
 pnpm --dir dsh install    # build/test toolchain
 pnpm --dir dsh check      # build + node:test suite (fake toy binary)
+python3 -m unittest discover -s tests -p 'test_*.py' -v   # toy_doctor.py regressions (stdlib, offline)
 ```
 
 Agents and contributors: the working rules, verification playbooks and release

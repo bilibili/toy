@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+import html
 import json
 import posixpath
 import re
@@ -37,6 +38,10 @@ CSS_URL_RE = re.compile(r"""url\(\s*(?P<quote>["']?)(?P<url>[^'")]+)(?P=quote)\s
 STYLE_BLOCK_RE = re.compile(r"<style\b[^>]*>(.*?)</style>", re.I | re.S)
 STYLE_ATTR_RE = re.compile(r"""\bstyle\s*=\s*(["'])(.*?)\1""", re.I | re.S)
 TITLE_RE = re.compile(r"<title[^>]*>(.*?)</title>", re.I | re.S)
+# 注释不是标记：被注释掉的 <script src="/assets/app.js"> 不该报根绝对路径 / 缺文件。
+HTML_COMMENT_RE = re.compile(r"<!--.*?-->", re.S)
+# <base href> 改变文档内所有相对引用的解析基准；不认它，基于 sub/ 的包会报一串假缺文件。
+BASE_HREF_RE = re.compile(r"""<base\b[^>]*\bhref\s*=\s*(["'])([^"']+)\1""", re.I)
 SCRIPT_RE = re.compile(r"<script\b[^>]*>(.*?)</script>", re.I | re.S)
 
 # 入口 index.html 解压后体积上限：create / update / preview 提交时都会按这条拒收
@@ -524,7 +529,18 @@ def resolve_ref(from_file: str, url: str) -> str:
     return posixpath.normpath(posixpath.join(base, cleaned))
 
 
-def check_local_ref(pkg: StaticPackage, from_file: str, url: str, reporter: Reporter) -> None:
+def check_local_ref(
+    pkg: StaticPackage,
+    from_file: str,
+    url: str,
+    reporter: Reporter,
+    base_dir: str | None = None,
+) -> None:
+    """Check one reference. `url` must already be entity-decoded when it came from HTML.
+
+    `base_dir` is the package-relative directory a `<base href>` resolves against;
+    None means the referencing file's own directory.
+    """
     if is_ignored_url(url):
         return
     if len(url) > MAX_REF_LEN:
@@ -532,12 +548,46 @@ def check_local_ref(pkg: StaticPackage, from_file: str, url: str, reporter: Repo
     if url.startswith("/"):
         reporter.error(from_file, f"root-relative local resource is unsafe under /toy/<slug>/: {url}")
         return
-    target = resolve_ref(from_file, url)
-    if target.startswith("../"):
+    cleaned = clean_ref(url)
+    # "?page=1" / "." / "./" / "./sub/" 指向当前文档或目录，不是浏览器要单独取的文件；
+    # 归一化后是 "." 或目录名，拿去查文件只会得到假 ERROR。与 DSH precheck 保持一致。
+    if cleaned in ("", ".") or cleaned.endswith("/"):
+        return
+    if base_dir is None:
+        target = resolve_ref(from_file, url)
+    else:
+        target = posixpath.normpath(posixpath.join(base_dir, cleaned)) if base_dir else posixpath.normpath(cleaned)
+    if target.startswith("../") or target == "..":
         reporter.warn(from_file, f"resource points outside package root: {url}")
         return
-    if target and not pkg.has_file(target):
+    if target in ("", "."):
+        return
+    if not pkg.has_file(target):
         reporter.error(from_file, f"referenced local resource not found: {url} -> {target}")
+
+
+def html_base(rel: str, href: str) -> tuple[str | None, bool]:
+    """Resolve a `<base href>` value (already entity-decoded) found in `rel`.
+
+    Returns (base_dir, external): base_dir is the package-relative directory that
+    relative references resolve against (None: no usable base, use the document's
+    directory); external is True when the base points off-package, so relative
+    references are not package files at all.
+    """
+    href = href.strip()
+    if href.lower().startswith(("http://", "https://", "//")):
+        return None, True
+    # 根绝对 base 由调用方单独报 ERROR；动态 / 伪协议 base 无从解析，按文档目录检查。
+    if is_ignored_url(href) or href.startswith("/"):
+        return None, False
+    cleaned = clean_ref(href)
+    # 文件型 base（sub/page.html）以其所在目录为基准，与浏览器 URL 解析一致。
+    directory = cleaned if cleaned.endswith("/") or cleaned in ("", ".") else posixpath.dirname(cleaned)
+    doc_dir = PurePosixPath(rel).parent.as_posix()
+    joined = posixpath.normpath(posixpath.join("" if doc_dir == "." else doc_dir, directory or "."))
+    if joined == ".." or joined.startswith("../"):
+        return None, False
+    return ("" if joined == "." else joined), False
 
 
 def check_html(pkg: StaticPackage, rel: str, text: str, reporter: Reporter) -> None:
@@ -555,23 +605,51 @@ def check_html(pkg: StaticPackage, rel: str, text: str, reporter: Reporter) -> N
     if re.search(r"""(?:window\.)?location(?:\.href)?\s*=\s*["']/""", text):
         reporter.error(rel, "root-relative JavaScript navigation found; build a full Toy URL or use relative paths")
 
-    for match in ATTR_RE.finditer(text):
+    # 只在真实标记上找资源引用：先去掉注释，再按 <base href> 解析。
+    markup = HTML_COMMENT_RE.sub("", text)
+    base_dir, external_base = None, False
+    base_match = BASE_HREF_RE.search(markup)
+    if base_match is not None:
+        base_href = html.unescape(base_match.group(2)).strip()
+        if base_href.startswith("/") and not base_href.startswith("//"):
+            reporter.error(rel, f"root-relative <base href> is unsafe under /toy/<slug>/: {base_href}")
+        base_dir, external_base = html_base(rel, base_href)
+        # base href 本身不是要取的资源，也不按它自己解析：从引用扫描里拿掉。
+        markup = markup[: base_match.start()] + markup[base_match.end() :]
+
+    def check_markup_ref(raw: str, decode: bool = True) -> None:
+        url = (html.unescape(raw) if decode else raw).strip()
+        # 外链 base 下，相对引用指向包外站点，不是包内文件；根绝对路径仍照常报。
+        if external_base and not url.startswith("/"):
+            return
+        check_local_ref(pkg, rel, url, reporter, base_dir)
+
+    for match in ATTR_RE.finditer(markup):
         attr = match.group("attr").split("=", 1)[0].strip().lower()
-        url = match.group("url").strip()
-
         if attr in {"src", "href", "poster", "data"}:
-            check_local_ref(pkg, rel, url, reporter)
+            check_markup_ref(match.group("url"))
 
-    for match in SRCSET_RE.finditer(text):
-        for candidate in match.group("value").split(","):
-            url = candidate.strip().split(" ", 1)[0]
-            check_local_ref(pkg, rel, url, reporter)
+    for match in SRCSET_RE.finditer(markup):
+        value = html.unescape(match.group("value"))  # 已解码，下面不再解
+        # Data URI 自带逗号，查询串里的逗号也会切坏候选：整条跳过，别凭空造出假的
+        # 本地引用（与 DSH precheck 相同的保守策略，代价是这类 srcset 不做缺文件检查）。
+        if "data:" in value.lower() or ("?" in value and "," in value):
+            continue
+        for candidate in value.split(","):
+            parts = candidate.split()
+            if parts:
+                check_markup_ref(parts[0], decode=False)
 
     # 只在 CSS 出现的地方找 url()，别扫整份 HTML（理由见 STYLE_BLOCK_RE）。
-    for pattern, group in ((STYLE_BLOCK_RE, 1), (STYLE_ATTR_RE, 2)):
-        for fragment in pattern.finditer(text):
-            for match in CSS_URL_RE.finditer(fragment.group(group)):
-                check_local_ref(pkg, rel, match.group("url"), reporter)
+    # style 属性值是 HTML 属性，要解实体；<style> 块是原始文本，不解。
+    for fragment in STYLE_BLOCK_RE.finditer(markup):
+        for match in CSS_URL_RE.finditer(fragment.group(1)):
+            if external_base and not match.group("url").strip().startswith("/"):
+                continue
+            check_local_ref(pkg, rel, match.group("url").strip(), reporter, base_dir)
+    for fragment in STYLE_ATTR_RE.finditer(markup):
+        for match in CSS_URL_RE.finditer(html.unescape(fragment.group(2))):
+            check_markup_ref(match.group("url"), decode=False)
 
 
 def check_css(pkg: StaticPackage, rel: str, text: str, reporter: Reporter) -> None:

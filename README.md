@@ -173,6 +173,7 @@ skills/
       error-codes.md
     scripts/
       toy_doctor.py       # 零依赖静态预检脚本
+tests/                    # toy_doctor.py 的标准库 unittest 回归（不随 Skill 分发）
 dsh/
   package.json            # 私有 pnpm workspace（构建/测试工具链）
   packages/toy/           # @bilibili/dsh-toy bundle：Host、Web UI、测试
@@ -185,6 +186,7 @@ dsh/
 ```sh
 pnpm --dir dsh install    # 安装构建/测试工具链
 pnpm --dir dsh check      # build + node:test 套件（用 fake-toy.mjs，不碰真实平台）
+python3 -m unittest discover -s tests -p 'test_*.py' -v   # toy_doctor.py 回归（零依赖、离线）
 ```
 
 贡献者与 AI Agent 的工作规则、验证手册与 Release checklist 见根目录 [`AGENTS.md`](AGENTS.md)；插件开发另见 [`dsh/AGENTS.md`](dsh/AGENTS.md)。

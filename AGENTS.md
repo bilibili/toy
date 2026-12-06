@@ -54,5 +54,6 @@ before touching anything under `dsh/`.
 pnpm --dir dsh install
 pnpm --dir dsh check
 
-# Skill: nothing to build; review the edited files and links
+# Skill: nothing to build; run the doctor regressions and review the edited files and links
+python3 -m unittest discover -s tests -p 'test_*.py' -v
 ```
