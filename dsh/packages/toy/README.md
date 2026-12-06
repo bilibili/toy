@@ -26,7 +26,12 @@ implementation, so the safety rules cannot drift between them.
 
 1. **dsh** `0.2.1-rc.2` or newer in the `0.2.x` line (the package's
    `engines.dsh`; an incompatible runtime is rejected before the bundle loads).
-2. **The `toy` binary** (v0.6.x). Install it on the host:
+2. **The `toy` binary** (v0.8.1 or newer recommended; `toy upgrade` updates
+   it). Feature-specific requirements: the live Toy square (`toy plaza`, on the
+   consumer home) needs v0.8.1+ and shows an upgrade error on older binaries;
+   server-defined notification categories need v0.6.8+ and fall back to the
+   built-in names on older binaries. No explicit minimum is documented for
+   publish/update/list/stats. Install it on the host:
 
    ```sh
    # macOS / Linux
