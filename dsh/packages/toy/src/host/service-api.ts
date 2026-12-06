@@ -105,7 +105,7 @@ export interface ToyLogger {
  * Host operations shared by tools and the Web page.
  *
  * `preparePublish` / `submitPublish` keep the same hard rules as the model
- * tools: no `--yes` before a preview, a package fingerprint check at submit,
+ * tools: no `--yes` before a preview, package/poster/icon fingerprint checks at submit,
  * and one-shot owner-scoped pending ids. The Web page passes `'web-ui'` as the
  * owner and confirms in its own dialog before calling `submitPublish`.
  */

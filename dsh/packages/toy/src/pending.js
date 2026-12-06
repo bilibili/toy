@@ -33,6 +33,16 @@ export const MAX_PENDING_INTENTS = 20
  * @property {string | null} slug
  * @property {string | null} path package path, when the intent uploads something
  * @property {string | null} fingerprint package fingerprint at preview time
+ * @property {readonly PendingAsset[]} assets poster/icon files and their fingerprints at preview time
+ */
+
+/**
+ * A local file besides the package that the CLI re-reads on submit (poster,
+ * icon). Fingerprinted at prepare time so a changed file is refused at submit.
+ * @typedef {object} PendingAsset
+ * @property {'poster' | 'icon'} field
+ * @property {string} path
+ * @property {string} fingerprint
  */
 
 /**
@@ -47,6 +57,7 @@ export const MAX_PENDING_INTENTS = 20
  * @property {string | null} [slug]
  * @property {string | null} [path]
  * @property {string | null} [fingerprint]
+ * @property {readonly PendingAsset[]} [assets]
  */
 
 export class PendingStore {
@@ -81,6 +92,7 @@ export class PendingStore {
       slug: input.slug ?? null,
       path: input.path ?? null,
       fingerprint: input.fingerprint ?? null,
+      assets: (input.assets ?? []).map(asset => ({ field: asset.field, path: asset.path, fingerprint: asset.fingerprint })),
     }
     // Cap live intents: each one may hold a server-side preview upload, and
     // the oldest is the least likely to still be under review.

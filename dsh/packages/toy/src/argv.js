@@ -82,12 +82,20 @@ const PASSWORD_MAX = 32
  */
 
 /**
+ * A local file the CLI reads at submit time besides the package.
+ * @typedef {object} IntentFile
+ * @property {'poster' | 'icon'} field
+ * @property {string} path normalized host path, exactly as passed to the CLI
+ */
+
+/**
  * @typedef {object} PublishIntent
  * @property {readonly string[]} argv
  * @property {readonly IntentChange[]} changes
  * @property {boolean} hasPackage
  * @property {string | null} id
  * @property {string | null} path
+ * @property {readonly IntentFile[]} files poster/icon files the CLI re-reads on submit
  * @property {string | null} title
  * @property {string | null} slug
  */
@@ -212,6 +220,10 @@ export function buildPublishIntent(input) {
       hasPackage,
       id: action === 'update' ? String(input.id) : null,
       path: hasPackage ? packagePath : null,
+      files: [
+        ...(poster === undefined ? [] : [{ field: /** @type {const} */ ('poster'), path: poster }]),
+        ...(icon === undefined ? [] : [{ field: /** @type {const} */ ('icon'), path: icon }]),
+      ],
       title: input.title ?? null,
       slug: input.slug ?? null,
     },
