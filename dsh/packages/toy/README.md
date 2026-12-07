@@ -19,8 +19,10 @@ implementation, so the safety rules cannot drift between them.
 - **no upload while the local content precheck reports an error** — common
   white-screen traps are checked before anything is uploaded.
 - **submitting cannot send different bytes than the preview** — the package is
-  content-fingerprinted **before** the preview upload; if it changes before
-  submit, the submit is refused and the preview must be re-created.
+  content-fingerprinted **before** the preview upload, and so are the poster and
+  icon files (including metadata-only updates); if any of them changes or
+  disappears before submit, the submit is refused before `--yes` and the publish
+  must be prepared again.
 
 ## Requirements
 

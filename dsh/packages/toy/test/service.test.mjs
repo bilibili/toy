@@ -462,6 +462,93 @@ test('submitPublish refuses a package that disappeared after the preview', async
   assert.equal(refused.error.kind, 'package-missing')
 })
 
+/** A minimal PNG (signature + IHDR) the precheck can size; `pad` changes the bytes. */
+function png(width, height, pad = 0) {
+  return Buffer.concat([
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13, 0x49, 0x48, 0x44, 0x52, 0, 0, width >> 8, width & 255, 0, 0, height >> 8, height & 255]),
+    Buffer.alloc(pad),
+  ])
+}
+
+/** Poster and icon files outside the package, as users usually pass them. */
+async function assetFiles() {
+  const dir = await tempDir()
+  const poster = join(dir, 'poster.png')
+  const icon = join(dir, 'icon.png')
+  await writeFile(poster, png(800, 600))
+  await writeFile(icon, png(256, 256))
+  return { poster, icon }
+}
+
+const yesCalls = async log => (await readArgv(log)).filter(argv => argv.includes('--yes'))
+
+test('submitPublish submits unchanged poster and icon files', async () => {
+  const setup = await logConfig()
+  const shared = service({ config: setup.config })
+  const { poster, icon } = await assetFiles()
+  const prepared = await shared.preparePublish({ action: 'create', path: await goodPackage(), poster, icon }, OWNER)
+  assert.equal(prepared.ok, true)
+  const submitted = await shared.submitPublish(prepared.pendingId, OWNER)
+  assert.equal(submitted.ok, true, JSON.stringify(submitted))
+  assert.equal((await yesCalls(setup.log)).length, 1)
+})
+
+for (const field of ['poster', 'icon']) {
+  test(`submitPublish refuses a ${field} changed after the preview, before --yes`, async () => {
+    const setup = await logConfig()
+    const shared = service({ config: setup.config })
+    const files = await assetFiles()
+    const prepared = await shared.preparePublish({ action: 'create', path: await goodPackage(), ...files }, OWNER)
+    assert.equal(prepared.ok, true)
+    // Same dimensions, different bytes: only a content fingerprint notices.
+    await writeFile(files[field], field === 'poster' ? png(800, 600, 16) : png(256, 256, 16))
+    const refused = await shared.submitPublish(prepared.pendingId, OWNER)
+    assert.equal(refused.ok, false)
+    assert.equal(refused.error.kind, 'asset-changed')
+    assert.match(refused.error.message, new RegExp(field))
+    assert.deepEqual(await yesCalls(setup.log), [], 'a changed asset never reaches --yes')
+    // Refused before the token is consumed, like a changed package.
+    assert.notEqual(await shared.inspectPending(prepared.pendingId, OWNER), null)
+  })
+}
+
+test('submitPublish verifies the icon of a metadata-only update', async () => {
+  const setup = await logConfig()
+  const shared = service({ config: setup.config })
+  const { icon } = await assetFiles()
+  const prepared = await shared.preparePublish({ action: 'update', id: 42, icon }, OWNER)
+  assert.equal(prepared.ok, true)
+  assert.equal(prepared.stage, 'planned')
+  await writeFile(icon, png(512, 512))
+  const refused = await shared.submitPublish(prepared.pendingId, OWNER)
+  assert.equal(refused.ok, false)
+  assert.equal(refused.error.kind, 'asset-changed')
+  assert.deepEqual(await yesCalls(setup.log), [])
+})
+
+test('submitPublish refuses a poster that disappeared after the plan', async () => {
+  const setup = await logConfig()
+  const shared = service({ config: setup.config })
+  const { poster } = await assetFiles()
+  const prepared = await shared.preparePublish({ action: 'update', id: 42, poster }, OWNER)
+  assert.equal(prepared.ok, true)
+  await rm(poster)
+  const refused = await shared.submitPublish(prepared.pendingId, OWNER)
+  assert.equal(refused.ok, false)
+  assert.equal(refused.error.kind, 'asset-missing')
+  assert.deepEqual(await yesCalls(setup.log), [])
+})
+
+test('preparePublish refuses an unreadable poster before uploading anything', async () => {
+  const setup = await logConfig()
+  const shared = service({ config: { ...setup.config, precheck: 'off' } })
+  const missing = join(await tempDir(), 'nope.png')
+  const prepared = await shared.preparePublish({ action: 'create', path: await goodPackage(), poster: missing }, OWNER)
+  assert.equal(prepared.ok, false)
+  assert.equal(prepared.error.kind, 'asset-unreadable')
+  assert.deepEqual(await readArgv(setup.log), [], 'nothing reaches the CLI')
+})
+
 test('runReadOnly allows read commands and refuses every write shape', async () => {
   const setup = await logConfig()
   const shared = service({ config: setup.config })

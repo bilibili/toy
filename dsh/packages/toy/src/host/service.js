@@ -798,6 +798,23 @@ export function createToyService(config, logger = {}) {
         }
       }
 
+      // Poster/icon are separate files the CLI re-reads on submit: fingerprint
+      // them too, so a cover swapped after the preview (or after a
+      // metadata-only plan) is refused instead of silently submitted.
+      /** @type {{ field: 'poster' | 'icon', path: string, fingerprint: string }[]} */
+      const assets = []
+      for (const file of intent.files) {
+        try {
+          assets.push({ field: file.field, path: file.path, fingerprint: await packageFingerprint(file.path) })
+        } catch (error) {
+          return failure(
+            'asset-unreadable',
+            `could not fingerprint the ${file.field} file before preparing: ${error instanceof Error ? error.message : String(error)}`,
+            { hint: `check the ${file.field} path and filesystem permissions, then prepare the publish again` },
+          )
+        }
+      }
+
       let previewUrl
       if (intent.hasPackage) {
         const result = await cli.runJson(intent.argv, { timeoutMs: config.uploadTimeoutMs })
@@ -820,6 +837,7 @@ export function createToyService(config, logger = {}) {
         slug: intent.slug,
         path: intent.path,
         fingerprint: fingerprint ?? null,
+        assets,
       })
 
       return {
@@ -883,6 +901,19 @@ export function createToyService(config, logger = {}) {
         }
         if (current !== existing.fingerprint) {
           return failure('package-changed', `the package at ${existing.path} changed after the preview was created; prepare the publish again and re-check the new preview`)
+        }
+      }
+      // Checked before the token is consumed: a refused submit keeps the
+      // intent, and `--yes` never runs with a poster/icon the user did not see.
+      for (const asset of existing.assets) {
+        let current
+        try {
+          current = await packageFingerprint(asset.path)
+        } catch {
+          return failure('asset-missing', `the ${asset.field} file ${asset.path} is no longer readable; prepare the publish again`)
+        }
+        if (current !== asset.fingerprint) {
+          return failure('asset-changed', `the ${asset.field} file ${asset.path} changed after the publish was prepared; prepare the publish again and re-check it`)
         }
       }
       const taken = pending.take(pendingId, ownerId)
