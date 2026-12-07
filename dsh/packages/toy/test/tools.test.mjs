@@ -296,6 +296,31 @@ test('a pending id cannot be submitted twice', async () => {
   assert.equal(again.error.kind, 'unknown-pending')
 })
 
+test('toy_submit tells the agent not to retry when the submit outcome is unknown', async () => {
+  const packageDir = await goodPackage()
+  const tool = harness({ config: { env: { FAKE_TOY_SUBMIT_ERROR: 'crash' } }, questions: answerWith(SUBMIT_LABEL) })
+  const prepared = await tool.call('toy_publish', { action: 'create', path: packageDir })
+  assert.equal(prepared.ok, true)
+  const failed = await tool.call('toy_submit', { pending_id: prepared.pending_id })
+  assert.equal(failed.ok, false)
+  assert.equal(failed.error.stage, 'submit')
+  assert.equal(failed.error.pending_retained, false)
+  assert.equal(failed.error.outcome, 'unknown')
+  assert.match(failed.error.next, /Do NOT call toy_submit/)
+})
+
+test('toy_submit reports a used-up pending id after a platform rejection', async () => {
+  const packageDir = await goodPackage()
+  const tool = harness({ config: { env: { FAKE_TOY_SUBMIT_ERROR: 'business' } }, questions: answerWith(SUBMIT_LABEL) })
+  const prepared = await tool.call('toy_publish', { action: 'create', path: packageDir })
+  const failed = await tool.call('toy_submit', { pending_id: prepared.pending_id })
+  assert.equal(failed.ok, false)
+  assert.equal(failed.error.kind, 'business')
+  assert.equal(failed.error.pending_retained, false)
+  assert.equal(failed.error.outcome, 'not-submitted')
+  assert.match(failed.error.next, /call toy_publish again/)
+})
+
 test('fails closed when no confirmation channel exists', async () => {
   const packageDir = await goodPackage()
   const tool = harness()

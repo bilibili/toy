@@ -23,6 +23,11 @@ implementation, so the safety rules cannot drift between them.
   icon files (including metadata-only updates); if any of them changes or
   disappears before submit, the submit is refused before `--yes` and the publish
   must be prepared again.
+- **a failed submit is never retried with the same token** — the one-shot token
+  is consumed before `--yes` runs. A failed submit reports `pendingRetained`
+  and `outcome`: the panel drops the stale preview, and when the outcome is
+  `unknown` (connection loss, timeout) the panel and the `toy_submit` tool ask
+  to check My Toys / the review status before preparing again.
 
 ## Requirements
 
