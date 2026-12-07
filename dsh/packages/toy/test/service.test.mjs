@@ -427,6 +427,58 @@ test('unknown, foreign and expired pending intents fail closed', async () => {
   assert.equal(await expiring.inspectPending(prepared.pendingId, OWNER), null)
 })
 
+test('a refused-before-consume submit reports the intent as retained; a gone one as not', async () => {
+  const shared = service()
+  const unknown = await shared.submitPublish('not-a-token', OWNER)
+  assert.equal(unknown.pendingRetained, false)
+  assert.equal(unknown.outcome, 'not-submitted')
+
+  const packageDir = await goodPackage()
+  const prepared = await shared.preparePublish({ action: 'create', path: packageDir }, OWNER)
+  const foreign = await shared.submitPublish(prepared.pendingId, 'agent-2')
+  assert.equal(foreign.pendingRetained, false, 'a foreign caller cannot use it')
+  await writeFile(join(packageDir, 'app.js'), 'console.log("changed")')
+  const changed = await shared.submitPublish(prepared.pendingId, OWNER)
+  assert.equal(changed.error.kind, 'package-changed')
+  assert.equal(changed.pendingRetained, true)
+  assert.equal(changed.outcome, 'not-submitted')
+})
+
+test('a connection failure after --yes consumes the token and reports an unknown outcome', async () => {
+  const setup = await logConfig({ env: { FAKE_TOY_SUBMIT_ERROR: 'crash' } })
+  const shared = service({ config: setup.config })
+  const prepared = await shared.preparePublish({ action: 'create', path: await goodPackage() }, OWNER)
+  assert.equal(prepared.ok, true, 'the submit-only fixture error leaves prepare alone')
+
+  const failed = await shared.submitPublish(prepared.pendingId, OWNER)
+  assert.equal(failed.ok, false)
+  assert.equal(failed.error.kind, 'cli')
+  assert.equal(failed.pendingRetained, false)
+  assert.equal(failed.outcome, 'unknown')
+  assert.match(failed.error.hint, /check My Toys or the review status/)
+  assert.doesNotMatch(failed.error.hint, /^retry/i)
+  assert.equal(failed.previewUrl, 'https://www.bilibili.com/toy/preview/demo/index.html')
+
+  // The token is spent: a second attempt never reaches the CLI.
+  const again = await shared.submitPublish(prepared.pendingId, OWNER)
+  assert.equal(again.error.kind, 'unknown-pending')
+  assert.equal(again.pendingRetained, false)
+  const yes = (await readArgv(setup.log)).filter(argv => argv.includes('--yes'))
+  assert.equal(yes.length, 1, 'exactly one real submit attempt')
+})
+
+test('a platform rejection after --yes consumes the token and reports not-submitted', async () => {
+  const setup = await logConfig({ env: { FAKE_TOY_SUBMIT_ERROR: 'business' } })
+  const shared = service({ config: setup.config })
+  const prepared = await shared.preparePublish({ action: 'create', path: await goodPackage() }, OWNER)
+  const failed = await shared.submitPublish(prepared.pendingId, OWNER)
+  assert.equal(failed.ok, false)
+  assert.equal(failed.error.kind, 'business')
+  assert.equal(failed.pendingRetained, false)
+  assert.equal(failed.outcome, 'not-submitted')
+  assert.equal(await shared.inspectPending(prepared.pendingId, OWNER), null)
+})
+
 test('cancelPending drops a live intent and refuses a foreign one', async () => {
   const shared = service()
   const prepared = await shared.preparePublish({ action: 'create', path: await goodPackage() }, OWNER)
@@ -505,6 +557,8 @@ for (const field of ['poster', 'icon']) {
     const refused = await shared.submitPublish(prepared.pendingId, OWNER)
     assert.equal(refused.ok, false)
     assert.equal(refused.error.kind, 'asset-changed')
+    assert.equal(refused.pendingRetained, true)
+    assert.equal(refused.outcome, 'not-submitted')
     assert.match(refused.error.message, new RegExp(field))
     assert.deepEqual(await yesCalls(setup.log), [], 'a changed asset never reaches --yes')
     // Refused before the token is consumed, like a changed package.
@@ -536,6 +590,8 @@ test('submitPublish refuses a poster that disappeared after the plan', async () 
   const refused = await shared.submitPublish(prepared.pendingId, OWNER)
   assert.equal(refused.ok, false)
   assert.equal(refused.error.kind, 'asset-missing')
+  assert.equal(refused.pendingRetained, true)
+  assert.equal(refused.outcome, 'not-submitted')
   assert.deepEqual(await yesCalls(setup.log), [])
 })
 

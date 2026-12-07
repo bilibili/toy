@@ -167,7 +167,23 @@ export interface SubmitResult {
   readonly previewUrl?: string
   readonly action?: 'create' | 'update'
   readonly error?: ToyError
+  /**
+   * On failure: whether the prepared intent is still live and may be submitted
+   * again. `false` once the one-shot token was consumed (or is gone/foreign):
+   * the caller must drop its preview and prepare again.
+   */
+  readonly pendingRetained?: boolean
+  /**
+   * On failure: `not-submitted` when the platform certainly did not take the
+   * submit; `unknown` when it may have (connection loss, timeout, unparseable
+   * output) — check My Toys / the review status before preparing again, and
+   * never resubmit automatically.
+   */
+  readonly outcome?: SubmitOutcome
 }
+
+/** See {@link SubmitResult.outcome}. */
+export type SubmitOutcome = 'not-submitted' | 'unknown'
 
 /** One local publish/update history record. */
 export interface HistoryRecord {

@@ -497,7 +497,21 @@ export function PublishView({
     }
     const failure = failureOf(outcome.value)
     if (failure !== undefined) {
-      setSubmitError(failure)
+      if (outcome.value.pendingRetained === false) {
+        // The one-shot token is consumed or gone: drop the stale preview so it
+        // cannot be "submitted" again, but keep the form and the error.
+        prepRef.current = undefined
+        setPrep(undefined)
+        setPrepFormKey('')
+        setConfirmChecked(false)
+      }
+      setSubmitError(
+        outcome.value.outcome === 'unknown'
+          ? { ...failure, hint: copy.submitOutcomeUnknown }
+          : outcome.value.pendingRetained === false && failure.hint === undefined
+            ? { ...failure, hint: copy.submitPendingConsumed }
+            : failure,
+      )
       return
     }
     prepRef.current = undefined
@@ -507,7 +521,7 @@ export function PublishView({
     setSubmitResult(outcome.value)
     onSubmitted()
     onNotify(copy.submitSuccess)
-  }, [prep, confirmChecked, submitBusy, ns, copy.previewExpired, copy.submitSuccess, onSubmitted, onNotify])
+  }, [prep, confirmChecked, submitBusy, ns, copy.previewExpired, copy.submitSuccess, copy.submitOutcomeUnknown, copy.submitPendingConsumed, onSubmitted, onNotify])
 
   const expiry = countdown(prep?.expiresAt, now)
   useEffect(() => {

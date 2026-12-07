@@ -574,7 +574,19 @@ export function registerLaunchTools(ctx, service) {
 
       previewedPackages.delete(token)
       const result = await service.submitPublish(token, owner)
-      if (!result.ok) return fromOperationFailure(result, { stage: 'submit', preview_url: previewUrl })
+      if (!result.ok) {
+        return fromOperationFailure(result, {
+          stage: 'submit',
+          preview_url: previewUrl,
+          ...(result.pendingRetained === undefined ? {} : { pending_retained: result.pendingRetained }),
+          ...(result.outcome === undefined ? {} : { outcome: result.outcome }),
+          ...(result.outcome === 'unknown'
+            ? { next: 'Do NOT call toy_submit or toy_publish again yet. Tell the user the submit result is unknown and check toy_list / the review status first.' }
+            : result.pendingRetained === false
+              ? { next: 'This pending_id is used up. Fix the reported problem, then call toy_publish again and let the user check the new preview.' }
+              : {}),
+        })
+      }
       return {
         ok: true,
         submitted: true,

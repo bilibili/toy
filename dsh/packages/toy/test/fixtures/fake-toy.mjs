@@ -249,6 +249,15 @@ if (argv[0] === 'logout') {
   process.exit(0)
 }
 if (argv[0] === 'create' || argv[0] === 'update') {
+  // Fail only the submit step, so a preview can be prepared first.
+  if (has('--yes') && process.env.FAKE_TOY_SUBMIT_ERROR === 'crash') {
+    process.stderr.write('dial tcp: connection refused\n')
+    process.exit(2)
+  }
+  if (has('--yes') && process.env.FAKE_TOY_SUBMIT_ERROR === 'business') {
+    process.stderr.write('status=500 code=307000 message=index.html 解压后超过 1MB 上限，请拆分包内资源\n')
+    process.exit(1)
+  }
   if (has('--yes')) {
     process.stdout.write(`${JSON.stringify({ id: 42, status: 'reviewing', preview_url: 'https://www.bilibili.com/toy/demo/index.html' })}\n`)
     process.exit(0)

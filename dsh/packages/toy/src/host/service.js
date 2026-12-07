@@ -23,6 +23,26 @@ function failure(kind, message, extra = {}) {
 }
 
 /**
+ * CLI failure kinds that mean the platform certainly did not accept a submit:
+ * the request was refused (business/permission/usage) or never left the host.
+ * Anything else after `--yes` ran (connection loss, timeout, unparseable
+ * output, generic CLI error) may have reached the platform.
+ */
+const NOT_SUBMITTED_KINDS = new Set(['business', 'permission-required', 'usage', 'needs-yes', 'login-expired', 'binary-missing'])
+
+const UNKNOWN_SUBMIT_HINT = 'the submit may or may not have reached the platform; check My Toys or the review status before preparing it again, and do not resubmit blindly'
+
+/**
+ * Mark a failed submit with what happened to the pending intent.
+ * @param {{ ok: false, error: { kind: string, message: string, hint?: string } }} result
+ * @param {boolean} pendingRetained
+ * @param {import('../shared/types.ts').SubmitOutcome} [outcome]
+ */
+function submitFailure(result, pendingRetained, outcome = 'not-submitted') {
+  return { ...result, pendingRetained, outcome }
+}
+
+/**
  * Throw a CLI failure while keeping kind/code/hint for callers that classify
  * errors (the model tools read `.cliError`).
  * @param {{ error: { kind: string, message: string, code?: number, hint?: string } | null }} result
@@ -887,20 +907,21 @@ export function createToyService(config, logger = {}) {
      */
     async submitPublish(pendingId, ownerId) {
       const existing = pending.peek(pendingId)
-      if (existing === undefined) return failure('unknown-pending', 'unknown or already used pending id; prepare the publish again')
-      if (existing.ownerId !== ownerId) return failure('foreign-pending', 'this pending intent belongs to another session')
+      if (existing === undefined) return submitFailure(failure('unknown-pending', 'unknown or already used pending id; prepare the publish again'), false)
+      if (existing.ownerId !== ownerId) return submitFailure(failure('foreign-pending', 'this pending intent belongs to another session'), false)
+      // Refusals before `pending.take` keep the intent live (pendingRetained).
       if (existing.path !== null) {
         if (existing.fingerprint === null) {
-          return failure('package-unverified', 'this pending intent has no package fingerprint, so its content cannot be verified; prepare the publish again')
+          return submitFailure(failure('package-unverified', 'this pending intent has no package fingerprint, so its content cannot be verified; prepare the publish again'), true)
         }
         let current
         try {
           current = await packageFingerprint(existing.path)
         } catch {
-          return failure('package-missing', `the package path ${existing.path} is no longer readable; prepare the publish again`)
+          return submitFailure(failure('package-missing', `the package path ${existing.path} is no longer readable; prepare the publish again`), true)
         }
         if (current !== existing.fingerprint) {
-          return failure('package-changed', `the package at ${existing.path} changed after the preview was created; prepare the publish again and re-check the new preview`)
+          return submitFailure(failure('package-changed', `the package at ${existing.path} changed after the preview was created; prepare the publish again and re-check the new preview`), true)
         }
       }
       // Checked before the token is consumed: a refused submit keeps the
@@ -910,16 +931,25 @@ export function createToyService(config, logger = {}) {
         try {
           current = await packageFingerprint(asset.path)
         } catch {
-          return failure('asset-missing', `the ${asset.field} file ${asset.path} is no longer readable; prepare the publish again`)
+          return submitFailure(failure('asset-missing', `the ${asset.field} file ${asset.path} is no longer readable; prepare the publish again`), true)
         }
         if (current !== asset.fingerprint) {
-          return failure('asset-changed', `the ${asset.field} file ${asset.path} changed after the publish was prepared; prepare the publish again and re-check it`)
+          return submitFailure(failure('asset-changed', `the ${asset.field} file ${asset.path} changed after the publish was prepared; prepare the publish again and re-check it`), true)
         }
       }
       const taken = pending.take(pendingId, ownerId)
-      if ('error' in taken) return failure(taken.kind === 'expired' ? 'expired-pending' : taken.kind, taken.error)
+      if ('error' in taken) return submitFailure(failure(taken.kind === 'expired' ? 'expired-pending' : taken.kind, taken.error), false)
+      // From here the one-shot token is consumed: a failure never makes it
+      // submittable again, and the caller must not retry with it.
       const result = await cli.runJson([...taken.intent.argv, '--yes'], { timeoutMs: config.uploadTimeoutMs })
-      if (!result.ok) return { ...fromCliFailure(result), previewUrl: taken.intent.previewUrl ?? undefined }
+      if (!result.ok) {
+        const failed = fromCliFailure(result)
+        const outcome = NOT_SUBMITTED_KINDS.has(failed.error.kind) ? 'not-submitted' : 'unknown'
+        // A generic "retry" hint (e.g. for a timeout) is wrong after `--yes`
+        // may have gone through: replace it with the reconcile instruction.
+        const settled = outcome === 'unknown' ? { ...failed, error: { ...failed.error, hint: UNKNOWN_SUBMIT_HINT } } : failed
+        return { ...submitFailure(settled, false, outcome), previewUrl: taken.intent.previewUrl ?? undefined }
+      }
       const data = result.data ?? {}
       return {
         ok: true,
