@@ -70,7 +70,15 @@ implementation backs both, so the rules cannot drift.
 ### Requirements
 
 - DeepSeek Harness `0.2.1-rc.2` (see the package's `engines.dsh`)
-- the `toy` CLI `v0.6.x` on the host, plus a logged-in session (`toy login`)
+- the `toy` CLI on the host, plus a logged-in session (`toy login`); `v0.8.1+`
+  is recommended (`toy upgrade`). Feature-specific requirements:
+  - the live Toy square (weekly picks and official videos on the consumer
+    home shown to signed-out users and accounts without a published Toy)
+    needs `v0.8.1+`; an older CLI shows an upgrade error there
+  - server-defined notification categories need `v0.6.8+`; an older CLI falls
+    back to the panel's built-in category names
+  - no explicit minimum is documented for publish/update/list/stats; an older
+    CLI may lack newer features, so upgrade first if something fails
 - Node.js 22.20+ only for `npx skills` installs and building from source
 
 ### Install

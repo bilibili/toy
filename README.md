@@ -67,9 +67,15 @@ dsh plugin --profile web add https://github.com/bilibili/toy/releases/latest/dow
 | 依赖 | 版本 | 说明 |
 |---|---|---|
 | DeepSeek Harness | `0.2.1-rc.2`（`0.2.x` 线） | 插件 `engines.dsh` 声明的范围，不兼容的运行时会在加载前被拒 |
-| `toy` CLI | `v0.6.x` | 需在主机安装，并完成 `toy login` |
+| `toy` CLI | 推荐 `v0.8.1+` | 需在主机安装，并完成 `toy login`；`toy upgrade` 升到最新。按功能的版本要求见下方说明 |
 | 登录态 | — | 面板的「登录」按钮或 `toy_account action=login` 启动 OAuth |
 | Node.js | `22.20+` | 仅 `npx skills` 安装与源码构建需要 |
+
+`toy` CLI 版本按功能区分：
+
+- **实时 Toy 广场**（未登录或没有已发布作品的账号所见消费视角首页上的本周必玩、官号视频）：需要 `v0.8.1+`；更旧的 CLI 会在这里报错并提示升级。
+- **通知分类**：`v0.6.8+` 由服务端下发分类列表；更旧的 CLI 退回面板内置的分类名，不报错。
+- **发布、更新、列表、统计等其余功能**：仓库没有记录明确的最低版本；旧版本可能缺少新功能，遇到问题先 `toy upgrade`。
 
 ## Skill
 
