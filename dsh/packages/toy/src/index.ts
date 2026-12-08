@@ -43,6 +43,9 @@ export function apply(rawCtx: unknown, rawConfig?: Config): void {
   const controller = new ToyController(ctx, service)
   void controller
 
+  const disposer = (ctx as { effect?: (cb: () => () => void, label?: string) => void }).effect
+  disposer?.(() => () => { void service.cancelLogin() }, 'toy: cancel pending login')
+
   logger.info?.(
     `toy ready: binary=${config.binary === '' ? 'auto' : config.binary}, precheck=${config.precheck}, submit gate=question/approval`,
   )

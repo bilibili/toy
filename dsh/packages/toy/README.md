@@ -54,9 +54,15 @@ implementation, so the safety rules cannot drift between them.
    `~/.local/bin/toy` (macOS/Linux) or `%LOCALAPPDATA%\Programs\toy`
    (Windows).
 3. **A logged-in session** (`toy login`). The panel's **登录** button starts the
-   OAuth flow on the host (a browser window opens there); the model can call
-   `toy_account action=login` instead. When any operation reports
-   `login-expired`, log in and retry once — the bundle does not retry in a loop.
+   OAuth flow on the host and streams the authorization link into the UI so you
+   can open or copy it from any device (including headless Linux and mobile
+   `dsh-go` clients); the model can call `toy_account action=login` instead.
+   When any operation reports `login-expired`, log in and retry once — the
+   bundle does not retry in a loop.
+
+   Core model tools (`toy_account`, `toy_list`, `toy_stats`, `toy_precheck`,
+   `toy_publish`, `toy_submit`) also emit `dsh-go/view` `presentationMeta`
+   tool cards for mobile `dsh-go` clients while remaining ignored on desktop web.
 4. **Node.js 22.20+** only for `npx skills` installs and for building from
    source. The `toy` binary and the dsh runtime do not need it.
 

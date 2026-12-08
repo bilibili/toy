@@ -214,6 +214,19 @@ export interface AccountView {
   readonly error?: ToyError
 }
 
+/** Lifecycle status of an interactive `toy login` session. */
+export type LoginStatus = 'idle' | 'pending' | 'succeeded' | 'failed' | 'cancelled'
+
+/** Snapshot of an ongoing or completed `toy login` flow. */
+export interface LoginSessionState {
+  readonly ok: boolean
+  readonly status: LoginStatus
+  /** Public OAuth authorization URL streamed from `toy login`, when available. */
+  readonly authUrl?: string
+  readonly account?: AccountView
+  readonly error?: ToyError
+}
+
 /** One-shot ticket for the destructive local history clear. */
 export interface HistoryClearTicket {
   readonly ok: boolean
