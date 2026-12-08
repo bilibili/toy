@@ -14,6 +14,9 @@ test('extractOAuthUrl extracts plain URLs, OSC-8 hyperlinks, and strips trailing
   const plain = '请复制：https://passport.bilibili.com/login?token=abc)。'
   assert.equal(extractOAuthUrl(plain), 'https://passport.bilibili.com/login?token=abc')
 
+  const docsFirst = '文档参考 https://www.bilibili.com/toy/docs\n请授权：\nhttps://account.bilibili.com/pc/account-pc/auth/oauth?state=1'
+  assert.equal(extractOAuthUrl(docsFirst), 'https://account.bilibili.com/pc/account-pc/auth/oauth?state=1')
+
   assert.equal(extractOAuthUrl('no link here'), undefined)
 })
 

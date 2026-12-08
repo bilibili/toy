@@ -75,8 +75,9 @@ function stripAnsi(text) {
 }
 
 /**
- * Extract the first HTTP(S) OAuth URL from `toy login` output.
- * Handles both plain URLs and OSC-8 terminal hyperlinks.
+ * Extract the OAuth URL from `toy login` output.
+ * Handles both plain URLs and OSC-8 terminal hyperlinks, preferring Bilibili
+ * auth hosts or OAuth/login paths over unrelated docs/help links.
  * @param {string} text
  * @returns {string | undefined}
  */
@@ -92,18 +93,28 @@ export function extractOAuthUrl(text) {
   for (const match of plain.matchAll(/https?:\/\/[^\s<>"'`\u0000-\u001f]+/g)) {
     candidates.push(match[0])
   }
+  /** @type {URL[]} */
+  const valid = []
+  const seen = new Set()
   for (const raw of candidates) {
     const cleaned = raw.replace(/[),.;!?。，；！？）】》」]+$/, '')
     try {
       const parsed = new URL(cleaned)
-      if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
-        return parsed.href
+      if ((parsed.protocol === 'http:' || parsed.protocol === 'https:') && !seen.has(parsed.href)) {
+        seen.add(parsed.href)
+        valid.push(parsed)
       }
     } catch {
       // keep trying remaining candidates
     }
   }
-  return undefined
+  if (valid.length === 0) return undefined
+  const authMatch = valid.find(url =>
+    url.hostname === 'account.bilibili.com' ||
+    url.hostname === 'passport.bilibili.com' ||
+    /(?:oauth|login)/i.test(`${url.hostname}${url.pathname}`),
+  )
+  return (authMatch ?? valid[0]).href
 }
 
 /**
