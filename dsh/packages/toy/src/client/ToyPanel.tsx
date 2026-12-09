@@ -31,12 +31,13 @@ import { ToysView } from './ToysView.tsx'
 import type { Audience } from './audience.ts'
 import { statusBucket } from './filters.js'
 import { ToyMark } from './ToyMark.tsx'
-import { Banner, Badge, Button, Dialog, ExternalLink, FailureBanner, Icon, Toolbar } from './ui.tsx'
+import { Banner, Badge, Button, CopyButton, Dialog, ExternalLink, FailureBanner, Icon, Toolbar } from './ui.tsx'
 import type {
   AccountView,
   CliUpdateView,
   CliUpgradeResult,
   HistoryRecord,
+  LoginSessionState,
   NotifyFeed,
   PlazaCategory,
   PlazaOfficialVideos,
@@ -81,6 +82,7 @@ export function ToyPanel({
   useEffect(() => { setStatsAccount(statsAccountUid) }, [statsAccountUid])
   const [accountBusy, setAccountBusy] = useState(false)
   const [accountError, setAccountError] = useState<Failure | undefined>(undefined)
+  const [loginSession, setLoginSession] = useState<LoginSessionState | undefined>(undefined)
   const [catalogue, setCatalogue] = useState<Catalogue | undefined>(undefined)
   const [toysBusy, setToysBusy] = useState(false)
   const [toysError, setToysError] = useState<Failure | undefined>(undefined)
@@ -270,18 +272,20 @@ export function ToyPanel({
 
   const notify = useCallback((message: string) => setNote(message), [])
 
-  const login = useCallback(async (): Promise<void> => {
-    setAccountBusy(true)
-    setAccountError(undefined)
-    setNote(copy.loggingIn)
-    const outcome = await call<AccountView>('login', () => ns.login(false))
+  const finishLoginSession = useCallback((sessionState: LoginSessionState): void => {
+    setLoginSession(sessionState)
     setAccountBusy(false)
-    if (!outcome.ok) {
-      setAccountError(outcome.failure)
+    if (sessionState.status === 'cancelled') {
+      setNote(copy.loginCancelled)
+      return
+    }
+    if (!sessionState.ok) {
+      setAccountError(sessionState.error ?? { kind: 'cli', message: 'login failed' })
       setNote(undefined)
       return
     }
-    const value = outcome.value
+    const value = sessionState.account
+    if (value === undefined) return
     setAccount(value)
     if (value.error !== undefined) {
       setAccountError(value.error)
@@ -297,13 +301,81 @@ export function ToyPanel({
     } else {
       setNote(value.hint ?? copy.loginPending)
     }
-  }, [ns, copy.loggingIn, copy.loginDone, copy.loginPending, loadToys])
+  }, [copy.loginCancelled, copy.loginDone, copy.loginPending, loadToys])
+
+  const login = useCallback(async (): Promise<void> => {
+    setAccountBusy(true)
+    setAccountError(undefined)
+    setNote(copy.loggingIn)
+    const outcome = await call<LoginSessionState>('startLogin', () => ns.startLogin(false))
+    if (!outcome.ok) {
+      setAccountBusy(false)
+      setLoginSession(undefined)
+      setAccountError(outcome.failure)
+      setNote(undefined)
+      return
+    }
+    if (outcome.value.status === 'pending') {
+      setLoginSession(outcome.value)
+      return
+    }
+    finishLoginSession(outcome.value)
+  }, [ns, copy.loggingIn, finishLoginSession])
+
+  const cancelLogin = useCallback(async (): Promise<void> => {
+    const outcome = await call<LoginSessionState>('cancelLogin', () => ns.cancelLogin())
+    setAccountBusy(false)
+    if (outcome.ok) {
+      setLoginSession(outcome.value)
+    } else {
+      setLoginSession(undefined)
+    }
+    setNote(copy.loginCancelled)
+  }, [ns, copy.loginCancelled])
+
+  useEffect(() => {
+    let active = true
+    void call<LoginSessionState>('loginStatus', () => ns.loginStatus()).then((outcome) => {
+      if (!active || !outcome.ok) return
+      if (outcome.value.status === 'pending') {
+        setAccountBusy(true)
+        setLoginSession(outcome.value)
+      }
+    })
+    return () => { active = false }
+  }, [ns])
+
+  useEffect(() => {
+    if (loginSession?.status !== 'pending') return
+    let active = true
+    const timer = setInterval(() => {
+      void call<LoginSessionState>('loginStatus', () => ns.loginStatus()).then((outcome) => {
+        if (!active) return
+        if (!outcome.ok) {
+          setAccountBusy(false)
+          setLoginSession(undefined)
+          setAccountError(outcome.failure)
+          return
+        }
+        if (outcome.value.status === 'pending') {
+          setLoginSession(outcome.value)
+          return
+        }
+        finishLoginSession(outcome.value)
+      })
+    }, 1500)
+    return () => {
+      active = false
+      clearInterval(timer)
+    }
+  }, [loginSession?.status, ns, finishLoginSession])
 
   const logout = useCallback(async (): Promise<void> => {
     setAccountBusy(true)
     setAccountError(undefined)
     const outcome = await call<AccountView>('logout', () => ns.logout())
     setAccountBusy(false)
+    setLoginSession(undefined)
     if (!outcome.ok) {
       setAccountError(outcome.failure)
       return
@@ -478,6 +550,69 @@ export function ToyPanel({
     h('span', { className: 'toy-caption' }, copy.readOnlyNote),
   )
 
+  const pendingLoginUrl = loginSession?.status === 'pending' ? loginSession.authUrl : undefined
+  const loginPendingBanner = loginSession?.status === 'pending'
+    ? h(
+        Banner,
+        {
+          tone: 'info',
+          title: pendingLoginUrl === undefined ? copy.loggingIn : copy.loginUrlTitle,
+          actions: h(
+            Toolbar,
+            {},
+            pendingLoginUrl === undefined
+              ? null
+              : h(
+                  'a',
+                  {
+                    className: 'toy-btn',
+                    'data-variant': 'primary',
+                    'data-size': 'sm',
+                    href: pendingLoginUrl,
+                    target: '_blank',
+                    rel: 'noreferrer',
+                  },
+                  h(Icon, { name: 'external' }),
+                  copy.loginOpenUrl,
+                ),
+            pendingLoginUrl === undefined
+              ? null
+              : h(CopyButton, {
+                  value: pendingLoginUrl,
+                  label: copy.loginCopyUrl,
+                  copiedLabel: copy.loginUrlCopied,
+                  icon: 'link',
+                }),
+            h(
+              Button,
+              { size: 'sm', onClick: () => void cancelLogin() },
+              h(Icon, { name: 'close' }),
+              copy.loginCancel,
+            ),
+          ),
+        },
+        pendingLoginUrl === undefined
+          ? copy.loginHint
+          : h(
+              'div',
+              { style: { display: 'flex', flexDirection: 'column', gap: 6 } },
+              h('span', {}, copy.loginUrlHint),
+              h('code', {
+                className: 'toy-code',
+                style: {
+                  flex: '0 0 auto',
+                  whiteSpace: 'normal',
+                  wordBreak: 'break-all',
+                  overflowWrap: 'anywhere',
+                  lineHeight: 1.5,
+                  maxWidth: '100%',
+                  boxSizing: 'border-box',
+                },
+              }, pendingLoginUrl),
+            ),
+      )
+    : null
+
   return h(
     'div',
     { className: 'toy-root' },
@@ -605,22 +740,24 @@ export function ToyPanel({
         : h(
             'div',
             { className: 'toy-body' },
-            account !== undefined && !loggedIn && !accountBusy
-              ? h(
-                  Banner,
-                  {
-                    tone: 'info',
-                    title: copy.notLoggedIn,
-                    actions: h(
-                      Button,
-                      { size: 'sm', variant: 'primary', onClick: () => void login() },
-                      h(Icon, { name: 'login' }),
-                      copy.login,
-                    ),
-                  },
-                  copy.loginHint,
-                )
-              : null,
+            loginPendingBanner !== null
+              ? loginPendingBanner
+              : account !== undefined && !loggedIn && !accountBusy
+                ? h(
+                    Banner,
+                    {
+                      tone: 'info',
+                      title: copy.notLoggedIn,
+                      actions: h(
+                        Button,
+                        { size: 'sm', variant: 'primary', onClick: () => void login() },
+                        h(Icon, { name: 'login' }),
+                        copy.login,
+                      ),
+                    },
+                    copy.loginHint,
+                  )
+                : null,
             h(
               'div',
               { hidden: tab !== 'home' },
@@ -805,6 +942,7 @@ export function ToyPanel({
               h('p', { className: 'toy-caption', style: { margin: 0 } }, copy.maintenanceSubtitle),
               cliError === undefined ? null : h(FailureBanner, { failure: cliError, copy }),
               accountError === undefined || binaryMissing ? null : h(FailureBanner, { failure: accountError, copy }),
+              loginPendingBanner,
               h(
                 'div',
                 { className: 'toy-maintenance-section' },

@@ -19,6 +19,7 @@ import type {
   ActionResult,
   HistoryClearTicket,
   HistoryRecord,
+  LoginSessionState,
   PlazaCategory,
   PlazaOfficialVideos,
   PlazaWeekly,
@@ -39,6 +40,9 @@ export type { HistoryClearTicket }
 export interface ToyNamespace {
   account(): Promise<unknown>
   login(noOpen: boolean): Promise<unknown>
+  startLogin(noOpen: boolean): Promise<unknown>
+  loginStatus(): Promise<unknown>
+  cancelLogin(): Promise<unknown>
   logout(): Promise<unknown>
   listToys(page: number, size: number): Promise<unknown>
   stats(id: number, days: number, start: string, end: string): Promise<unknown>
@@ -142,6 +146,7 @@ export type PlazaCategoriesResult = readonly PlazaCategory[]
 
 /** The account endpoint's business value, kept for callers that need the type. */
 export type AccountResult = AccountView
+export type LoginSessionResult = LoginSessionState
 export type ListResult = ToyListPage
 export type StatsResult = ToyStats
 export type PrecheckResult = ToyPrecheck

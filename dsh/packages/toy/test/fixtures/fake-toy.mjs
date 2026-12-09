@@ -241,6 +241,19 @@ if (argv[0] === 'video' && argv[1] === 'list') {
   process.exit(0)
 }
 if (argv[0] === 'login') {
+  const authUrl = process.env.FAKE_TOY_LOGIN_URL
+  if (authUrl !== undefined && authUrl !== '') {
+    process.stdout.write('请打开以下 OAuth 授权地址：\n')
+    if (process.env.FAKE_TOY_LOGIN_OSC8 === '1') {
+      process.stdout.write(`\u001b]8;;${authUrl}\u0007点击打开 OAuth 授权页面\u001b]8;;\u0007\n`)
+    } else {
+      process.stdout.write(`\u001b]8;;${authUrl}\u0007点击打开 OAuth 授权页面\u001b]8;;\u0007\n若链接不可点击，请复制以下 URL：\n${authUrl}\n`)
+    }
+  }
+  const waitMs = Number(process.env.FAKE_TOY_LOGIN_WAIT_MS ?? 0)
+  if (Number.isFinite(waitMs) && waitMs > 0) {
+    await new Promise(resolve => setTimeout(resolve, waitMs))
+  }
   process.stdout.write('浏览器已打开，请在浏览器中完成授权\n登录成功\n')
   process.exit(0)
 }

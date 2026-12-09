@@ -23,12 +23,29 @@
 
 import { packageFingerprint } from './precheck.js'
 import { MAX_PAGE_SIZE } from './host/service.js'
+import {
+  accountCardView,
+  listCardView,
+  precheckCardView,
+  publishCardView,
+  statsCardView,
+  submitCardView,
+  toolCard,
+} from './tool-cards.js'
 
 const SUBMIT_LABEL = 'Submit for review'
 const CANCEL_LABEL = 'Not now'
 const TOOL_OUTPUT = {
   schema: { type: 'object', additionalProperties: true },
   render: (_args, value) => [{ type: 'text', text: JSON.stringify(value, null, 2) }],
+}
+
+/** @param {(args: any, value: any) => Record<string, unknown> | null | undefined} build */
+function outputWithCard(build) {
+  return {
+    ...TOOL_OUTPUT,
+    presentationMeta: toolCard(build),
+  }
 }
 
 /**
@@ -218,7 +235,7 @@ export function registerLaunchTools(ctx, service) {
       },
       required: ['action'],
     },
-    output: TOOL_OUTPUT,
+    output: outputWithCard(accountCardView),
     execute: safe(async (args, exec) => {
       if (args.action === 'status') {
         const view = await service.account()
@@ -261,7 +278,7 @@ export function registerLaunchTools(ctx, service) {
         size: { type: 'number', description: `Page size. Default 20; values above the platform cap of ${MAX_PAGE_SIZE} are clamped to it.` },
       },
     },
-    output: TOOL_OUTPUT,
+    output: outputWithCard(listCardView),
     execute: safe(async args => {
       const page = intOr(args.page, 1)
       const size = intOr(args.size, 20)
@@ -307,7 +324,7 @@ export function registerLaunchTools(ctx, service) {
       },
       required: ['id'],
     },
-    output: TOOL_OUTPUT,
+    output: outputWithCard(statsCardView),
     execute: safe(async args => {
       const id = intOr(args.id, 0)
       if (id <= 0) return failure('invalid-argument', 'id must be a positive Toy id')
@@ -407,7 +424,7 @@ export function registerLaunchTools(ctx, service) {
       },
       required: ['path'],
     },
-    output: TOOL_OUTPUT,
+    output: outputWithCard(precheckCardView),
     execute: safe(async args => {
       if (typeof args.path !== 'string' || args.path === '') return failure('invalid-argument', 'path is required')
       const result = await service.precheck({
@@ -444,7 +461,7 @@ export function registerLaunchTools(ctx, service) {
       },
       required: ['action'],
     },
-    output: TOOL_OUTPUT,
+    output: outputWithCard(publishCardView),
     execute: safe(async (args, exec) => {
       const owner = ownerId(exec)
       const prepared = await service.preparePublish(args, owner)
@@ -521,7 +538,7 @@ export function registerLaunchTools(ctx, service) {
       },
       required: ['pending_id'],
     },
-    output: TOOL_OUTPUT,
+    output: outputWithCard(submitCardView),
     execute: safe(async (args, exec) => {
       const token = typeof args.pending_id === 'string' ? args.pending_id : ''
       if (token === '') return failure('invalid-argument', 'pending_id is required; call toy_publish first')

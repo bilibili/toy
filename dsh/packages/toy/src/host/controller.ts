@@ -19,6 +19,7 @@ import type {
   CliUpgradeResult,
   HistoryClearTicket,
   HistoryRecord,
+  LoginSessionState,
   NotifyFeed,
   PlazaCategory,
   PlazaOfficialVideos,
@@ -76,6 +77,24 @@ export class ToyController extends TypertRemoteService {
   @Remote('login')
   async login(noOpen: boolean): Promise<AccountView> {
     return await this.service.login(noOpen)
+  }
+
+  /** Start a streaming OAuth login session; resolves with authUrl once emitted. */
+  @Remote('startLogin')
+  async startLogin(noOpen: boolean): Promise<LoginSessionState> {
+    return await this.service.startLogin(noOpen)
+  }
+
+  /** Poll the active or most recent OAuth login session. */
+  @Remote('loginStatus')
+  async loginStatus(): Promise<LoginSessionState> {
+    return await this.service.loginStatus()
+  }
+
+  /** Cancel an active OAuth login session. */
+  @Remote('cancelLogin')
+  async cancelLogin(): Promise<LoginSessionState> {
+    return await this.service.cancelLogin()
   }
 
   /** Clear the local session. */

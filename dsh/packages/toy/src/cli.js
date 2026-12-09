@@ -11,7 +11,7 @@
  * @module dsh-toy/cli
  */
 
-import { execFile } from 'node:child_process'
+import { execFile, spawn } from 'node:child_process'
 import { access, constants } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { delimiter, join } from 'node:path'
@@ -69,7 +69,52 @@ const PERMISSION_HINT = `该账号可能还没有 Toy 权限；在 ${PERMISSION_
  * @returns {string}
  */
 function stripAnsi(text) {
-  return text.replace(ANSI_RE, '')
+  return text
+    .replace(/\u001b\][^\u0007\u001b]*(?:\u0007|\u001b\\)/g, '')
+    .replace(ANSI_RE, '')
+}
+
+/**
+ * Extract the OAuth URL from `toy login` output.
+ * Handles both plain URLs and OSC-8 terminal hyperlinks, preferring Bilibili
+ * auth hosts or OAuth/login paths over unrelated docs/help links.
+ * @param {string} text
+ * @returns {string | undefined}
+ */
+export function extractOAuthUrl(text) {
+  if (typeof text !== 'string' || text === '') return undefined
+  const candidates = []
+  // Check OSC-8 targets explicitly before stripping escape sequences, in case
+  // a terminal line prints only a hyperlink without the raw URL fallback.
+  for (const match of text.matchAll(/\u001b\]8;;(https?:\/\/[^\u0007\u001b\s]+)/g)) {
+    candidates.push(match[1])
+  }
+  const plain = stripAnsi(text)
+  for (const match of plain.matchAll(/https?:\/\/[^\s<>"'`\u0000-\u001f]+/g)) {
+    candidates.push(match[0])
+  }
+  /** @type {URL[]} */
+  const valid = []
+  const seen = new Set()
+  for (const raw of candidates) {
+    const cleaned = raw.replace(/[),.;!?。，；！？）】》」]+$/, '')
+    try {
+      const parsed = new URL(cleaned)
+      if ((parsed.protocol === 'http:' || parsed.protocol === 'https:') && !seen.has(parsed.href)) {
+        seen.add(parsed.href)
+        valid.push(parsed)
+      }
+    } catch {
+      // keep trying remaining candidates
+    }
+  }
+  if (valid.length === 0) return undefined
+  const authMatch = valid.find(url =>
+    url.hostname === 'account.bilibili.com' ||
+    url.hostname === 'passport.bilibili.com' ||
+    /(?:oauth|login)/i.test(`${url.hostname}${url.pathname}`),
+  )
+  return (authMatch ?? valid[0]).href
 }
 
 /**
@@ -182,6 +227,175 @@ export function classifyFailure(input) {
     return { kind: 'permission-required', message, hint: PERMISSION_HINT }
   }
   return { kind: 'cli', message }
+}
+
+/**
+ * Spawn a streaming `toy login` child process so the Host can surface the
+ * OAuth URL immediately instead of blocking until the browser flow finishes.
+ * @param {string} binary
+ * @param {readonly string[]} argv
+ * @param {{ timeoutMs?: number, cwd?: string, env?: NodeJS.ProcessEnv, maxOutputBytes?: number, onUrl?: (url: string) => void }} [options]
+ * @returns {{ cancel: () => void, done: Promise<CliResult> }}
+ */
+export function spawnToyLogin(binary, argv, options = {}) {
+  const maxBuffer = options.maxOutputBytes ?? DEFAULT_MAX_OUTPUT_BYTES
+  const timeoutMs = options.timeoutMs ?? DEFAULT_LOGIN_TIMEOUT_MS
+  let child = null
+  let cancelled = false
+  let settled = false
+  let timer = null
+  let killTimer = null
+
+  const stopProcess = () => {
+    if (child === null || child.exitCode !== null || child.signalCode !== null) return
+    try {
+      child.kill('SIGTERM')
+    } catch {
+      return
+    }
+    killTimer = setTimeout(() => {
+      if (child !== null && child.exitCode === null && child.signalCode === null) {
+        try {
+          child.kill('SIGKILL')
+        } catch {
+          // ignore
+        }
+      }
+    }, 1500)
+    killTimer.unref?.()
+  }
+
+  const done = new Promise(resolve => {
+    let stdout = ''
+    let stderr = ''
+    let bytes = 0
+    let timedOut = false
+    let exceeded = false
+    let emittedUrl = false
+
+    const finish = result => {
+      if (settled) return
+      settled = true
+      if (timer !== null) clearTimeout(timer)
+      if (killTimer !== null) clearTimeout(killTimer)
+      resolve(result)
+    }
+
+    const inspectChunk = chunk => {
+      if (emittedUrl) return
+      const url = extractOAuthUrl(`${stdout}\n${stderr}`)
+      if (url !== undefined) {
+        emittedUrl = true
+        options.onUrl?.(url)
+      }
+      void chunk
+    }
+
+    const appendChunk = (target, chunk) => {
+      const text = typeof chunk === 'string' ? chunk : chunk.toString('utf8')
+      bytes += Buffer.byteLength(text, 'utf8')
+      if (bytes > maxBuffer) {
+        exceeded = true
+        stopProcess()
+        return target
+      }
+      return target + text
+    }
+
+    try {
+      child = spawn(binary, [...argv], {
+        cwd: options.cwd,
+        env: options.env ?? process.env,
+        windowsHide: true,
+        stdio: ['ignore', 'pipe', 'pipe'],
+      })
+    } catch (error) {
+      const code = /** @type {{ code?: string }} */ (error).code ?? null
+      finish({
+        ok: false,
+        exitCode: null,
+        data: undefined,
+        text: '',
+        error: classifyFailure({
+          message: String(error instanceof Error ? error.message : error),
+          exitCode: null,
+          timedOut: false,
+          killed: false,
+          aborted: cancelled,
+          code,
+        }),
+      })
+      return
+    }
+
+    if (timeoutMs > 0) {
+      timer = setTimeout(() => {
+        timedOut = true
+        stopProcess()
+      }, timeoutMs)
+      timer.unref?.()
+    }
+
+    child.stdout?.on('data', chunk => {
+      stdout = appendChunk(stdout, chunk)
+      inspectChunk(chunk)
+    })
+    child.stderr?.on('data', chunk => {
+      stderr = appendChunk(stderr, chunk)
+      inspectChunk(chunk)
+    })
+
+    child.on('error', error => {
+      finish({
+        ok: false,
+        exitCode: null,
+        data: undefined,
+        text: stripAnsi(stdout).trim(),
+        error: classifyFailure({
+          message: String(error.message ?? error),
+          exitCode: null,
+          timedOut: false,
+          killed: false,
+          aborted: cancelled,
+          code: /** @type {{ code?: string }} */ (error).code ?? null,
+        }),
+      })
+    })
+
+    child.on('close', exitCode => {
+      const outText = stripAnsi(stdout).trim()
+      const errText = stripAnsi(stderr).trim()
+      if (!cancelled && !timedOut && !exceeded && exitCode === 0) {
+        const parsed = parseJsonOutput(stdout)
+        finish({ ok: true, exitCode: 0, data: parsed.found ? parsed.value : undefined, text: outText, error: null })
+        return
+      }
+      const message = (errText || outText || `toy login exited with code ${exitCode ?? 'null'}`).slice(0, 2000)
+      finish({
+        ok: false,
+        exitCode: typeof exitCode === 'number' ? exitCode : null,
+        data: undefined,
+        text: outText,
+        error: classifyFailure({
+          message,
+          exitCode: typeof exitCode === 'number' ? exitCode : null,
+          timedOut,
+          killed: timedOut,
+          aborted: cancelled,
+          code: exceeded ? 'ERR_CHILD_PROCESS_STDIO_MAXBUFFER' : null,
+        }),
+      })
+    })
+  })
+
+  return {
+    cancel() {
+      if (cancelled || settled) return
+      cancelled = true
+      stopProcess()
+    },
+    done,
+  }
 }
 
 /**
@@ -449,6 +663,40 @@ export class ToyCli {
    */
   async runText(argv, options = {}) {
     return await this.run(argv, { ...options, json: false })
+  }
+
+  /**
+   * Start `toy login` with live stdout/stderr URL streaming.
+   * @param {readonly string[]} argv
+   * @param {{ timeoutMs?: number, onUrl?: (url: string) => void }} [options]
+   * @returns {Promise<{ cancel: () => void, done: Promise<CliResult> }>}
+   */
+  async startLogin(argv, options = {}) {
+    let binary
+    try {
+      binary = await this.resolveBinary()
+    } catch (error) {
+      return {
+        cancel() {},
+        done: Promise.resolve({
+          ok: false,
+          exitCode: null,
+          data: undefined,
+          text: '',
+          error: {
+            kind: 'binary-missing',
+            message: error instanceof Error ? error.message : String(error),
+            hint: binaryMissingHint(this.config.binary ?? ''),
+          },
+        }),
+      }
+    }
+    return spawnToyLogin(binary, argv, {
+      timeoutMs: options.timeoutMs ?? this.config.loginTimeoutMs ?? DEFAULT_LOGIN_TIMEOUT_MS,
+      env: this.environment(),
+      maxOutputBytes: this.config.maxOutputBytes ?? DEFAULT_MAX_OUTPUT_BYTES,
+      onUrl: options.onUrl,
+    })
   }
 
   /**

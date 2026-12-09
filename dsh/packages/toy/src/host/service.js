@@ -334,6 +334,13 @@ export function createToyService(config, logger = {}) {
   /** One-shot tickets for the destructive local history clear (Remote-safe). */
   const historyClearTickets = new Map()
   const HISTORY_CLEAR_TTL_MS = 2 * 60 * 1000
+  /** Active or latest streaming login session (single-flight). */
+  let loginSession = {
+    state: /** @type {import('../shared/types.ts').LoginSessionState} */ ({ ok: true, status: 'idle' }),
+    cancel: /** @type {(() => void) | null} */ (null),
+    done: /** @type {Promise<void> | null} */ (null),
+    id: 0,
+  }
 
   /** Resolve the binary, reporting a structured error instead of throwing. */
   async function binaryPath() {
@@ -457,8 +464,126 @@ export function createToyService(config, logger = {}) {
       return { ...check, output: result.text, hint: check.hint ?? '登录已完成但会话尚未生效，请稍后刷新' }
     },
 
+    /**
+     * Start a streaming OAuth login session and return once the URL arrives
+     * (or after a brief wait if the CLI finishes or stays silent).
+     * @param {boolean} noOpen
+     * @returns {Promise<import('../shared/types.ts').LoginSessionState>}
+     */
+    async startLogin(noOpen) {
+      if (loginSession.state.status === 'pending') {
+        return { ...loginSession.state }
+      }
+      const sessionId = loginSession.id + 1
+      let resolveReady
+      const ready = new Promise(resolve => { resolveReady = resolve })
+      const finishReady = () => { resolveReady?.() }
+      const argv = noOpen ? ['login', '--no-open'] : ['login']
+
+      loginSession = {
+        id: sessionId,
+        state: { ok: true, status: 'pending' },
+        cancel: null,
+        done: null,
+      }
+
+      const spawned = await cli.startLogin(argv, {
+        timeoutMs: config.loginTimeoutMs,
+        onUrl(url) {
+          if (loginSession.id !== sessionId || loginSession.state.status !== 'pending') return
+          loginSession.state = { ...loginSession.state, authUrl: url }
+          finishReady()
+        },
+      })
+
+      if (loginSession.id !== sessionId) {
+        spawned.cancel()
+        return { ...loginSession.state }
+      }
+
+      loginSession.cancel = spawned.cancel
+      const donePromise = spawned.done.then(async result => {
+        if (loginSession.id !== sessionId) return
+        loginSession.cancel = null
+        if (loginSession.state.status === 'cancelled' || result.error?.kind === 'aborted') {
+          loginSession.state = { ok: false, status: 'cancelled' }
+          finishReady()
+          return
+        }
+        const authUrl = loginSession.state.authUrl
+        if (!result.ok) {
+          loginSession.state = {
+            ok: false,
+            status: 'failed',
+            ...(authUrl === undefined ? {} : { authUrl }),
+            error: {
+              kind: result.error?.kind ?? 'cli',
+              message: result.error?.message ?? 'login failed',
+              ...(result.error?.hint === undefined ? {} : { hint: result.error.hint }),
+            },
+          }
+          finishReady()
+          return
+        }
+        const check = await this.account()
+        if (loginSession.id !== sessionId) return
+        if (check.loggedIn) {
+          loginSession.state = {
+            ok: true,
+            status: 'succeeded',
+            ...(authUrl === undefined ? {} : { authUrl }),
+            account: { ...check, output: result.text },
+          }
+        } else {
+          const fallbackAccount = {
+            ...check,
+            output: result.text,
+            hint: check.hint ?? '登录已完成但会话尚未生效，请稍后刷新',
+          }
+          loginSession.state = check.error !== undefined
+            ? { ok: false, status: 'failed', ...(authUrl === undefined ? {} : { authUrl }), account: fallbackAccount, error: check.error }
+            : { ok: true, status: 'succeeded', ...(authUrl === undefined ? {} : { authUrl }), account: fallbackAccount }
+        }
+        finishReady()
+      })
+      loginSession.done = donePromise
+
+      const waitTimer = setTimeout(finishReady, 3000)
+      waitTimer.unref?.()
+      await ready
+      clearTimeout(waitTimer)
+      return { ...loginSession.state }
+    },
+
+    /**
+     * Poll the active or most recent streaming OAuth login session.
+     * @returns {Promise<import('../shared/types.ts').LoginSessionState>}
+     */
+    async loginStatus() {
+      return { ...loginSession.state }
+    },
+
+    /**
+     * Cancel an active streaming OAuth login session and terminate its child process.
+     * @returns {Promise<import('../shared/types.ts').LoginSessionState>}
+     */
+    async cancelLogin() {
+      if (loginSession.state.status === 'pending') {
+        const cancel = loginSession.cancel
+        const done = loginSession.done
+        loginSession.state = { ok: false, status: 'cancelled' }
+        loginSession.cancel = null
+        cancel?.()
+        await done
+      }
+      return { ...loginSession.state }
+    },
+
     /** Clear the local session. */
     async logout() {
+      if (loginSession.state.status === 'pending') {
+        await this.cancelLogin()
+      }
       const result = await cli.runText(['logout'])
       if (!result.ok) {
         return { ok: false, loggedIn: false, binary: await cli.resolveBinary().catch(() => ''), error: { kind: result.error?.kind ?? 'cli', message: result.error?.message ?? 'logout failed', ...(result.error?.hint === undefined ? {} : { hint: result.error.hint }) } }

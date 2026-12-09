@@ -12,6 +12,7 @@ import type {
   CliUpdateView,
   CliUpgradeResult,
   HistoryRecord,
+  LoginSessionState,
   NotifyFeed,
   PlazaCategory,
   PlazaOfficialVideos,
@@ -114,6 +115,12 @@ export interface ToyService {
   account(): Promise<AccountView>
   /** Start the browser OAuth flow; resolves once the CLI returns. */
   login(noOpen: boolean): Promise<AccountView>
+  /** Start a streaming OAuth login session and return early once authUrl arrives. */
+  startLogin(noOpen: boolean): Promise<LoginSessionState>
+  /** Poll the active or most recent OAuth login session. */
+  loginStatus(): Promise<LoginSessionState>
+  /** Cancel an in-progress OAuth login session. */
+  cancelLogin(): Promise<LoginSessionState>
   /** Clear the local session. */
   logout(): Promise<AccountView>
   /** One page of my Toys. */
