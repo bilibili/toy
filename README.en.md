@@ -5,7 +5,7 @@ English · [简体中文](README.md)
 Two ways to drive the Bilibili **Toy** creator platform from an agent:
 
 - **Agent skills** — [`skills/toy`](skills/toy/SKILL.md), packaged in the
-  [Vercel skills](https://github.com/vercel-labs/skills) format. Install it into
+  [Agent Skills Specification](https://github.com/agentskills/agentskills). Install it into
   Claude Code, Codex, Cursor, DeepSeek Harness and 50+ other agents with one
   command.
 - **DSH plugin** — [`dsh/`](dsh/), a [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness)
@@ -55,7 +55,7 @@ npx skills update
 
 A skill is a directory with a `SKILL.md` whose frontmatter carries a
 lowercase-hyphen `name` (matching the directory name) and a `description`; see
-the [Vercel skills source formats](https://vercel-labs-skills.mintlify.app/guides/source-formats).
+the [format specification for Agent Skills](https://agentskills.io/specification).
 
 ## DSH plugin
 
