@@ -3,6 +3,11 @@
 A **Web UI** and a set of model tools for the Bilibili [Toy](https://www.bilibili.com/toy)
 creator CLI ([`toy`](https://github.com/bilibili/toy)), inside dsh.
 
+The harness-neutral operations and shared `toy_*` tool contract live in
+[`@bilibili/toy-core`](../toy-core); this package is the DSH adapter (Cordis
+entry, `toy_*` tools, Typert Remote and Web UI). The stdio MCP adapter is
+[`@bilibili/toy-mcp`](../toy-mcp/README.md).
+
 Open the **bilibili Toy** entry in the left sidebar: browse your Toys, read PV/UV
 stats, run the local package precheck, prepare a publish and look at the preview
 — and only then explicitly submit it for review. The same operations are

@@ -12,7 +12,15 @@ namespace; both share `packages/toy/src/host/service.js`, so the safety rules
 cannot drift.
 
 The skill (`../skills/toy`) is **not** part of this workspace and is not bundled
-by the plugin. Do not add a `skill/` copy, provider or build step.
+by the DSH plugin. Do not add a `skill/` copy, provider or build step. The
+Agent Plugins archive at the repository root packages that same directory; it
+is built in CI from `scripts/build-agent-plugin.mjs`, not committed.
+
+The harness-neutral operations and shared tool contract live in
+`packages/toy-core`; `packages/toy` is the DSH adapter (Cordis entry, Typert
+Remote, Web UI, DSH tool cards, skill manager) and `packages/toy-mcp` is the
+stdio MCP adapter. Keep both adapters on the shared core so safety rules cannot
+drift.
 
 ## Golden rules
 
@@ -35,11 +43,15 @@ Node.js ≥22.19, pnpm 10.30.3, network on first install.
 
 ```sh
 pnpm install        # from this directory (dsh/)
-pnpm check          # build + node:test suite (160 tests, fake toy binary)
+pnpm check          # build + node:test suites across toy-core, toy-mcp and toy (fake toy binary)
 ```
 
 Package-level commands, from `packages/toy/` after the workspace install:
-`pnpm build`, `pnpm test`, `pnpm typecheck`.
+`pnpm build`, `pnpm test`, `pnpm typecheck`. For the MCP adapter:
+`pnpm --dir dsh --filter @bilibili/toy-mcp build` (bundles a single-file
+`dist/server.js` for the Agent Plugins archive) and
+`pnpm --dir dsh --filter @bilibili/toy-mcp test`. Core boundary tests run with
+`pnpm --dir dsh --filter @bilibili/toy-core test`.
 
 ## Project map
 
@@ -48,16 +60,20 @@ dsh/
   package.json                  private workspace root; build/test/check scripts
   tsconfig.host.json            workspace root the Typert generator needs
   pnpm-workspace.yaml           packages/* + the vendored protocol link
-  packages/toy/                 @bilibili/dsh-toy
+  packages/toy-core/            @bilibili/toy-core: harness-neutral core + tool contract
+  packages/toy/                 @bilibili/dsh-toy: DSH adapter + Web UI
     src/index.ts                plugin entry: tools + Remote controller
-    src/host/                   config, service, controller, skills manager
+    src/host/                   config, DSH service wrapper, controller, skills manager
     src/client/                 Web UI (React, lazy-CJS bundle)
     test/                       node:test suites + fixtures/fake-toy.mjs
+  packages/toy-mcp/             @bilibili/toy-mcp: stdio MCP adapter (dialog/I/O, confirmation)
   packages/dsh-typert-protocol/ vendored protocol the Typert build targets
 ```
 
-The release/CI workflow lives outside this workspace:
-`../.github/workflows/dsh-plugin.yml`.
+The release/CI workflows live outside this workspace:
+`../.github/workflows/dsh-plugin.yml` and `../.github/workflows/agent-plugin.yml`
+(Agent Plugins root manifests in `../plugin.json`, `../mcp.json`, `../mcp/`,
+validated/built by `../scripts/build-agent-plugin.mjs`).
 
 ## Plugin change playbook
 
