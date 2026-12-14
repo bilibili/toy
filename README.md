@@ -4,7 +4,7 @@
 
 两种独立的方式让 AI Agent 驱动 B 站 **Toy** 创作者平台：
 
-- **Agent Skill（技能包）** — [`skills/toy`](skills/toy/SKILL.md)，采用 [Vercel skills](https://github.com/vercel-labs/skills) 格式。一条命令即可安装到 Claude Code、Codex、Cursor、DeepSeek Harness 等 50+ 主流 Agent。
+- **Agent Skill（技能包）** — [`skills/toy`](skills/toy/SKILL.md)，采用 [Agent Skills 规范](https://github.com/agentskills/agentskills)。一条命令即可安装到 Claude Code、Codex、Cursor、DeepSeek Harness 等 50+ 主流 Agent。
 - **DSH 插件** — [`dsh/`](dsh/)，[DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) 的插件 bundle，内置完整 Web UI 和 `toy_*` 模型工具。
 
 二者都封装官方 [`toy`](https://github.com/bilibili/toy) CLI。Skill 承载文档与工作流；插件则把安全闸门（**预览 → 显式确认 → 提交审核**）落实为代码约束。
@@ -90,7 +90,7 @@ dsh plugin --profile web add https://github.com/bilibili/toy/releases/latest/dow
 | `references/error-codes.md` | CLI 错误码与应对方式 |
 | `scripts/toy_doctor.py` | 零依赖静态预检脚本，一键跑清单 |
 
-Skill 的本质是一个目录，内含 `SKILL.md`，frontmatter 带小写连字符 `name`（与目录名一致）和 `description`；详见 [Vercel skills 源格式](https://vercel-labs-skills.mintlify.app/guides/source-formats)。
+Skill 的本质是一个目录，内含 `SKILL.md`，frontmatter 带小写连字符 `name`（与目录名一致）和 `description`；详见 [Agent Skills 格式规范](https://agentskills.io/specification)。
 
 ### 更新
 
