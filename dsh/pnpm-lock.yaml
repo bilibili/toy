@@ -22,6 +22,9 @@ importers:
 
   packages/toy:
     dependencies:
+      '@bilibili/toy-core':
+        specifier: workspace:*
+        version: link:../toy-core
       '@deepseek-ai/dsh-typert-protocol':
         specifier: link:../dsh-typert-protocol
         version: link:../dsh-typert-protocol
@@ -56,6 +59,8 @@ importers:
       typescript:
         specifier: ^6.0.3
         version: 6.0.3
+
+  packages/toy-core: {}
 
 packages:
 

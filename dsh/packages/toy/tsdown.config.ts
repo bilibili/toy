@@ -10,5 +10,11 @@ export default {
   outDir: 'lib',
   clean: false,
   fixedExtension: false,
+  // The DSH tarball is self-contained: bundle the private workspace core into
+  // the host entry (and into its declaration file) instead of requiring the
+  // DSH plugin manager to install it at runtime.
+  deps: {
+    alwaysBundle: [/^@bilibili\/toy-core(?:\/.*)?$/],
+  },
   plugins: [typertPlugin()],
 }
