@@ -13,10 +13,14 @@
     "./confirmation": "./src/confirmation.js"
   },
   "scripts": {
+    "build": "tsdown -c tsdown.config.mjs",
     "test": "node --test test/*.test.mjs"
   },
   "dependencies": {
     "@bilibili/toy-core": "workspace:*"
+  },
+  "devDependencies": {
+    "tsdown": "^0.22.2"
   },
   "license": "MIT"
 }

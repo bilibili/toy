@@ -1,0 +1,19 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "bilibili-toy",
+  "version": "0.1.0",
+  "description": "Create and manage Bilibili Toy projects with the official toy CLI: the toy Agent Skill plus a stdio MCP server with preview -> confirm -> submit safety gates.",
+  "author": {
+    "name": "bilibili"
+  },
+  "homepage": "https://github.com/bilibili/toy",
+  "repository": "https://github.com/bilibili/toy",
+  "license": "MIT",
+  "keywords": [
+    "toy",
+    "bilibili",
+    "skill",
+    "mcp",
+    "toy-cli"
+  ]
+}

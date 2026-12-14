@@ -67,6 +67,10 @@ importers:
       '@bilibili/toy-core':
         specifier: workspace:*
         version: link:../toy-core
+    devDependencies:
+      tsdown:
+        specifier: ^0.22.2
+        version: 0.22.14(typescript@6.0.3)
 
 packages:
 
