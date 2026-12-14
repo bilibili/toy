@@ -62,6 +62,12 @@ importers:
 
   packages/toy-core: {}
 
+  packages/toy-mcp:
+    dependencies:
+      '@bilibili/toy-core':
+        specifier: workspace:*
+        version: link:../toy-core
+
 packages:
 
   '@deepseek-ai/cordis@4.0.5':

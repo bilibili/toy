@@ -1,0 +1,22 @@
+{
+  "name": "@bilibili/toy-mcp",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Harness-neutral stdio MCP server for the Toy core: exposes the toy_* tools with the same preview -> confirm -> submit safety gates as the DSH plugin.",
+  "type": "module",
+  "main": "./src/server.js",
+  "bin": {
+    "toy-mcp": "./src/server.js"
+  },
+  "exports": {
+    ".": "./src/server.js",
+    "./confirmation": "./src/confirmation.js"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.mjs"
+  },
+  "dependencies": {
+    "@bilibili/toy-core": "workspace:*"
+  },
+  "license": "MIT"
+}
