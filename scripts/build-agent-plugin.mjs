@@ -333,7 +333,13 @@ export async function validateAgentPluginTree(root, options = {}) {
 export async function buildAgentPlugin(options) {
   const root = resolve(options.root ?? REPO_ROOT)
   const outDir = resolve(options.outDir)
-  if (outDir === root) throw new Error('refusing to build into the repository root')
+  const releaseRoot = join(root, 'release')
+  // The build replaces outDir recursively; keep the target strictly inside
+  // <repo>/release so a typo like `--out ..` can never delete an arbitrary
+  // directory.
+  if (outDir === root || outDir === releaseRoot || !insideRoot(outDir, releaseRoot)) {
+    throw new Error(`refusing to build outside ${releaseRoot}/<name>: ${outDir}`)
+  }
   const serverFile = resolve(options.serverFile ?? join(root, 'dsh', 'packages', 'toy-mcp', 'dist', 'server.js'))
 
   const source = await validateAgentPluginTree(root)
@@ -397,7 +403,7 @@ async function main() {
     process.stdout.write(`agent plugin OK: ${result.plugin.name}@${result.version ?? '0.0.0'}\n`)
     return
   }
-  process.stderr.write('usage: node scripts/build-agent-plugin.mjs [--check | --version | --out <dir>]\n')
+  process.stderr.write('usage: node scripts/build-agent-plugin.mjs [--check | --version | --out release/<name>]\n')
   process.exitCode = 2
 }
 

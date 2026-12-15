@@ -86,7 +86,9 @@ test('mcp.json validation requires stdio type and contained paths', () => {
 })
 
 test('buildAgentPlugin assembles a clean release directory', async () => {
-  const dir = await mkdtemp(join(tmpdir(), 'agent-plugin-build-'))
+  const releaseRoot = join(REPO_ROOT, 'release')
+  await mkdir(releaseRoot, { recursive: true })
+  const dir = await mkdtemp(join(releaseRoot, 'test-build-'))
   try {
     const outDir = join(dir, 'bilibili-toy')
     const result = await buildAgentPlugin({
@@ -108,6 +110,25 @@ test('buildAgentPlugin assembles a clean release directory', async () => {
 
     const checked = await validateAgentPluginTree(outDir)
     assert.deepEqual(checked.errors, [])
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
+})
+
+test('buildAgentPlugin refuses to delete directories outside release/', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'agent-plugin-outside-'))
+  try {
+    const sentinel = join(dir, 'keep.txt')
+    await writeFile(sentinel, 'keep')
+    await assert.rejects(
+      buildAgentPlugin({ root: REPO_ROOT, outDir: join(dir, 'plugin'), serverFile: join(REPO_ROOT, 'mcp', 'server.js') }),
+      /refusing to build outside/,
+    )
+    assert.equal(await readFile(sentinel, 'utf8'), 'keep')
+    await assert.rejects(
+      buildAgentPlugin({ root: REPO_ROOT, outDir: join(REPO_ROOT, 'release'), serverFile: join(REPO_ROOT, 'mcp', 'server.js') }),
+      /refusing to build outside/,
+    )
   } finally {
     await rm(dir, { recursive: true, force: true })
   }
