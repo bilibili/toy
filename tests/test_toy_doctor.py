@@ -207,5 +207,56 @@ class StillBlocked(DoctorCase):
         self.assertTrue(self.errors(report))
 
 
+class NormalizedZipMembers(DoctorCase):
+    def zip_package(self, entries: list[tuple[str, str]]) -> Path:
+        archive = self.root / "toy.zip"
+        with zipfile.ZipFile(archive, "w") as zf:
+            for name, data in entries:
+                zf.writestr(name, data)
+        return archive
+
+    def test_dot_prefixed_entry(self) -> None:
+        archive = self.zip_package([
+            ("./index.html", page(body='<script src="scripts/app.js"></script>')),
+            ("./scripts/app.js", "const ready = true;"),
+        ])
+        self.assert_passes(archive)
+
+    def test_backslash_resource(self) -> None:
+        archive = self.zip_package([
+            ("index.html", page(head='<link rel="stylesheet" href="assets/app.css">')),
+            (r"assets\app.css", "body { color: red; }"),
+        ])
+        self.assert_passes(archive)
+
+    def test_normalized_path_segments(self) -> None:
+        archive = self.zip_package([
+            ("assets/../index.html", page(body='<script src="assets/app.js"></script>')),
+            ("assets//app.js", "const ready = true;"),
+        ])
+        self.assert_passes(archive)
+
+    def test_normalized_entry_still_blocks_missing_resource(self) -> None:
+        archive = self.zip_package([
+            ("./index.html", page(body='<script src="missing.js"></script>')),
+        ])
+        self.assert_blocks(archive, "missing.js")
+
+    def test_duplicate_canonical_entries_keep_last(self) -> None:
+        with self.assertWarnsRegex(UserWarning, "Duplicate name: 'index.html'"):
+            archive = self.zip_package([
+                ("index.html", page(body='<script src="missing.js"></script>')),
+                ("index.html", page()),
+            ])
+        self.assert_passes(archive)
+
+    def test_canonical_entry_keeps_priority_over_normalized_alias(self) -> None:
+        archive = self.zip_package([
+            ("index.html", page()),
+            ("./index.html", page(body='<script src="missing.js"></script>')),
+        ])
+        self.assert_passes(archive)
+
+
 if __name__ == "__main__":
     unittest.main()

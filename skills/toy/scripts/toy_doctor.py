@@ -175,6 +175,7 @@ class StaticPackage:
         self.files: set[str] = set()
         self.sizes: dict[str, int] = {}
         self._zip: zipfile.ZipFile | None = None
+        self._zip_entries: dict[str, zipfile.ZipInfo] = {}
         self._load()
 
     def close(self) -> None:
@@ -197,6 +198,11 @@ class StaticPackage:
                     self.files.add(name)
                     # 解压后大小才是浏览器要下的量，压缩后大小与加载体验无关。
                     self.sizes[name] = info.file_size
+                    entry = self._zip_entries.get(name)
+                    # Keep exact-name lookup priority and the last duplicate entry,
+                    # while retaining the original member for normalized paths.
+                    if entry is None or info.filename == name or entry.filename != name:
+                        self._zip_entries[name] = info
             return
 
         if self.is_single_html:
@@ -230,7 +236,7 @@ class StaticPackage:
     def read_bytes(self, rel: str) -> bytes:
         if self._zip:
             assert self._zip is not None
-            return self._zip.read(rel)
+            return self._zip.read(self._zip_entries[rel])
         if self.is_single_html:
             return self.root.read_bytes()
         return (self.root / rel).read_bytes()
