@@ -48,6 +48,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm check
       - name: Verify the packed tarball is self-contained
+        working-directory: ${{ github.workspace }}
         run: |
           mkdir -p /tmp/dsh-pack
           pnpm --dir dsh/packages/toy pack --pack-destination /tmp/dsh-pack
