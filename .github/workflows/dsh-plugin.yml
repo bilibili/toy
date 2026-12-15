@@ -8,12 +8,14 @@ on:
     branches: [main]
     paths:
       - 'dsh/**'
+      - 'scripts/verify-dsh-tarball.mjs'
       - '.github/workflows/dsh-plugin.yml'
     tags:
       - 'dsh-plugin-v*'
   pull_request:
     paths:
       - 'dsh/**'
+      - 'scripts/verify-dsh-tarball.mjs'
       - '.github/workflows/dsh-plugin.yml'
 
 # The release job needs `contents: write` to create the release and upload
@@ -45,6 +47,11 @@ jobs:
           cache-dependency-path: dsh/pnpm-lock.yaml
       - run: pnpm install --frozen-lockfile
       - run: pnpm check
+      - name: Verify the packed tarball is self-contained
+        run: |
+          mkdir -p /tmp/dsh-pack
+          pnpm --dir dsh/packages/toy pack --pack-destination /tmp/dsh-pack
+          node scripts/verify-dsh-tarball.mjs /tmp/dsh-pack
 
   release:
     name: Publish the release tarball
@@ -78,6 +85,7 @@ jobs:
         run: |
           pnpm --dir dsh install --frozen-lockfile
           pnpm --dir dsh/packages/toy pack
+          node scripts/verify-dsh-tarball.mjs dsh/packages/toy
           mkdir -p release
           cp dsh/packages/toy/bilibili-dsh-toy-*.tgz "release/bilibili-dsh-toy-${GITHUB_REF_NAME#dsh-plugin-v}.tgz"
           cp dsh/packages/toy/bilibili-dsh-toy-*.tgz release/bilibili-dsh-toy.tgz

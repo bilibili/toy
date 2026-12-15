@@ -22,9 +22,6 @@ importers:
 
   packages/toy:
     dependencies:
-      '@bilibili/toy-core':
-        specifier: workspace:*
-        version: link:../toy-core
       '@deepseek-ai/dsh-typert-protocol':
         specifier: link:../dsh-typert-protocol
         version: link:../dsh-typert-protocol
@@ -32,6 +29,9 @@ importers:
         specifier: ^4.4.3
         version: 4.6.7
     devDependencies:
+      '@bilibili/toy-core':
+        specifier: workspace:*
+        version: link:../toy-core
       '@deepseek-ai/cordis':
         specifier: 4.0.5
         version: 4.0.5
