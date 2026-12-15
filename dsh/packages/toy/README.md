@@ -192,8 +192,10 @@ Every field is optional; defaults are in `cordis.patch.yml` as comments.
 | `env` | `{}` | Extra environment entries for the `toy` process |
 
 The CLI process gets the ambient environment with harness credentials removed
-(`DSH_*` and any `*_KEY`/`*_TOKEN`/`*_SECRET`/`*_PASSWORD` variables are not
-forwarded); add anything it needs through `env`.
+(`DSH_*` and variables with a `KEY`/`TOKEN`/`SECRET`/`PASSWORD`/`CREDENTIAL`/
+`COOKIE`/`AUTH` name segment such as `*_KEY` or `*_COOKIE` are not forwarded;
+non-secret names such as `TOKENIZERS_PARALLELISM` and `AUTHOR` are kept); add
+anything it needs through `env`.
 
 ## Known limitations
 

@@ -160,7 +160,7 @@ npx skills update
 | `skillTimeoutMs` | `180000` | Skill 安装/更新超时 |
 | `env` | `{}` | 传给 `toy` 进程的额外环境变量 |
 
-CLI 进程继承环境时会剔除 harness 凭据（`DSH_*` 及 `*_KEY`/`*_TOKEN`/`*_SECRET`/`*_PASSWORD` 均不透传），缺什么通过 `env` 显式补充。
+CLI 进程继承环境时会按变量名分段剔除凭据（`DSH_*` 及含 `KEY`/`TOKEN`/`SECRET`/`PASSWORD`/`CREDENTIAL`/`COOKIE`/`AUTH` 段的变量均不透传，`TOKENIZERS_PARALLELISM`、`AUTHOR` 这类非凭据名称保留），缺什么通过 `env` 显式补充。
 
 ### 已知限制
 

@@ -22,6 +22,12 @@ export const DEFAULT_LOGIN_TIMEOUT_MS = 300_000
 export const DEFAULT_MAX_OUTPUT_BYTES = 8 * 1024 * 1024
 const SCHEMA_TTL_MS = 10 * 60 * 1000
 const ANSI_RE = /\u001b\[[0-9;]*m/g
+/**
+ * Environment variable names that look like credentials. Matching is by
+ * underscore-delimited segment (plus AUTHTOKEN/AUTHKEY), so non-secret names
+ * such as TOKENIZERS_PARALLELISM and AUTHOR are kept.
+ */
+const CREDENTIAL_ENV_RE = /(?:^|_)(?:KEY|PASSWORD|SECRET|TOKEN|CREDENTIALS?|COOKIE|AUTH)(?:$|_)|AUTH(?:TOKEN|KEY)/i
 
 /**
  * Wording the platform uses when it refuses a publish because the account has
@@ -610,7 +616,7 @@ export class ToyCli {
     const scrubbed = {}
     for (const [key, value] of Object.entries(process.env)) {
       if (prefixes.some(prefix => key.startsWith(prefix))) continue
-      if (/(?:KEY|PASSWORD|SECRET|TOKEN|CREDENTIAL)/i.test(key)) continue
+      if (CREDENTIAL_ENV_RE.test(key)) continue
       scrubbed[key] = value
     }
     return { ...scrubbed, ...(this.config.env ?? {}) }
