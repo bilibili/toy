@@ -121,6 +121,9 @@ dsh/
 
 ## Development
 
+The offline doctor also reads ZIP entries with `./` prefixes or backslash
+separators, checking the entry HTML and its resources as package-relative paths.
+
 ```sh
 pnpm --dir dsh install    # build/test toolchain
 pnpm --dir dsh check      # build + node:test suite (fake toy binary)
