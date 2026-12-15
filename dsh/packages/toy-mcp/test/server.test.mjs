@@ -296,6 +296,33 @@ test('in-process MCP confirmation port gates submit and keeps the pending intent
   }
 })
 
+test('initialize only echoes supported protocol versions and negotiates unknown ones down', async () => {
+  async function initializeWith(protocolVersion) {
+    const toServer = new PassThrough()
+    const fromServer = new PassThrough()
+    const connection = createMcpConnection({
+      input: toServer,
+      output: fromServer,
+      service: {},
+      confirmation: async () => null,
+    })
+    const client = new RpcClient({ input: fromServer, output: toServer })
+    try {
+      return await client.request('initialize', {
+        protocolVersion,
+        capabilities: {},
+        clientInfo: { name: 'negotiation-test', version: '1.0.0' },
+      })
+    } finally {
+      client.close()
+      connection.close()
+    }
+  }
+  assert.equal((await initializeWith('2025-03-26')).protocolVersion, '2025-03-26')
+  assert.equal((await initializeWith('2099-01-01')).protocolVersion, '2025-06-18')
+  assert.equal((await initializeWith('')).protocolVersion, '2025-06-18')
+})
+
 test('in-process streaming login returns the auth URL instead of blocking the tool call', async () => {
   const dir = await tempDir()
   const log = join(dir, 'argv.log')

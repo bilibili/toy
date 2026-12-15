@@ -29,6 +29,8 @@ import { createMcpConfirmation, DEFAULT_CONFIRM_TIMEOUT_MS, openInBrowser } from
 export const SERVER_NAME = 'bilibili-toy'
 export const SERVER_VERSION = '0.1.0'
 export const DEFAULT_PROTOCOL_VERSION = '2025-06-18'
+/** MCP protocol revisions this server understands; unknown client versions negotiate down to the default. */
+export const SUPPORTED_PROTOCOL_VERSIONS = ['2025-06-18', '2025-03-26', '2024-11-05']
 
 /**
  * Resolve the MCP server configuration from environment variables.
@@ -187,7 +189,8 @@ export function createMcpConnection(options) {
   async function dispatch(method, params, id) {
     if (method === 'initialize') {
       clientCapabilities = params.capabilities !== null && typeof params.capabilities === 'object' ? params.capabilities : {}
-      if (typeof params.protocolVersion === 'string' && params.protocolVersion !== '') protocolVersion = params.protocolVersion
+      const requested = typeof params.protocolVersion === 'string' ? params.protocolVersion : ''
+      protocolVersion = SUPPORTED_PROTOCOL_VERSIONS.includes(requested) ? requested : DEFAULT_PROTOCOL_VERSION
       return {
         protocolVersion,
         capabilities: { tools: { listChanged: false } },

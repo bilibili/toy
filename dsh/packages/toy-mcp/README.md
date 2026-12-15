@@ -32,6 +32,12 @@ channel is usable, the server fails closed and nothing is submitted.
 Set `TOY_MCP_CONFIRMATION=deny` to disable both channels (useful for read-only
 harnesses and tests).
 
+Prepared publish intents are kept in memory by the running server process and
+scoped to a per-connection owner id. Restarting the MCP server drops the pending
+store (and its owner id), so a preview prepared before a restart must be
+prepared again with `toy_publish`; the owner scope also prevents one session
+from submitting another session's preview.
+
 ## Configuration
 
 All configuration is optional and read from environment variables:
@@ -49,8 +55,9 @@ All configuration is optional and read from environment variables:
 | `TOY_MCP_CONFIRM_TIMEOUT_MS` | `120000` | Loopback / elicitation confirmation timeout |
 
 The `toy` CLI must be installed and logged in on the host (`toy login`); the
-server spawns it with credential-like environment variables (`*_KEY`, `*_TOKEN`,
-`*_SECRET`, `*_PASSWORD`, `*_CREDENTIAL`) removed. `toy_account action=login`
+server spawns it with credential-like environment variables removed (name
+segments `KEY`, `TOKEN`, `SECRET`, `PASSWORD`, `CREDENTIAL`, `COOKIE`, `AUTH`;
+non-secret names such as `TOKENIZERS_PARALLELISM` are kept). `toy_account action=login`
 starts the OAuth flow and returns the authorization URL immediately; poll
 `toy_account action=status` after the user authorizes.
 
