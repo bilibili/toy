@@ -18,7 +18,7 @@ license: MIT
 
 ## 前置条件
 
-1. `toy` 已安装。检测 `command -v toy`，没装时引导安装（参见 `references/installation.md`）。
+1. `toy` 已安装。检测 `command -v toy`，没装时把 `references/installation.md` 里的安装命令给用户，**用户同意后**再执行。安装脚本会从远端下载二进制，不要不问就跑。
 2. 已登录。任意 API 命令首次跑可能报「登录态已失效，请执行 `toy login`」，按铁律 4 处理。
 3. 全局 flag 以 `--help-json` 实际输出为准。
 
@@ -42,9 +42,11 @@ JSON 字段语义：
 | `commands[].writes` | true 表示业务写操作（如 `create`/`update`） |
 | `global_flags` | 全局 flag（如 `--json`） |
 
-### 缺功能时尝试升级
+### 缺功能时检查新版本
 
-用户要的能力在 `--help-json` 里确实找不到（命令/flag 不存在，而非拼错或记错），可能是本地 `toy` 太旧、新功能还没到。这时可以升一次级（命令见 `references/installation.md`）再重查 `--help-json`。升级失败（dev 构建、未配置分发地址、离线）属正常，直接照现有能力回复用户"当前版本不支持"，别卡住或反复重试。
+用户要的能力在 `--help-json` 里确实找不到（命令/flag 不存在，而非拼错或记错），可能是本地 `toy` 太旧、新功能还没到。这时先跑 `toy upgrade --check`（只查版本，不下载不安装）。有新版本就把当前版本和最新版本告诉用户，**用户同意后**再跑 `toy upgrade`，升完重查 `--help-json`。`toy upgrade` 会下载新二进制并替换本机的 `toy`，不要不问就跑。
+
+用户不同意、已是最新版本，或检查失败（dev 构建、未配置分发地址、离线）都属正常，直接照现有能力回复用户"当前版本不支持"，别卡住或反复重试。
 
 ## 铁律
 
@@ -70,6 +72,7 @@ AI 的正确姿势：
 - 非交互场景（AI 调用）下，`--json` 不带 `--yes` = 只预览不提交；带 `--yes` = 直接提交。**绝不在用户看过预览并明确确认前加 `--yes`**。给出预览后要主动问一次「是否提交审核」，而不是被动等用户开口——弱提示（「看完告诉我」）容易让用户以为已经在走审核。
 - 纯改元信息（`update` 不带 path）没有预览链接，是**直接提交审核**。这种也要先 AskUserQuestion 告知「即将提交审核：<改动摘要>」再加 `--yes`。
 - `--visibility password` 必须配 `--access-password`（4-32 字符）；只传 `--access-password` 会按 password 档处理。具体取值/约束以 `--help-json` 的 `choices` 为准。
+- 访问密码只用用户明确给出的值：没给就问，别自己编，也别拿用户的 B 站账号密码或其他凭据去填。密码只出现在这条命令的参数里；确认摘要和执行后的回复写「已设置访问密码」即可，不要复述密码本身。
 
 ### 3. 带包体发布前先过内容自检
 
@@ -164,7 +167,7 @@ toy notify --new --json
 1. 需要先知道 id：跑 `mylist`（带 `--json`）列出我的 Toy，从中选出目标 `id`。
 2. 带包体更新：先按铁律 3 对 `<path>` 做内容预检，再 `update <id> <path>`（不带 `--yes`）→ 拿 `preview_url` → **按铁律 2 主动发起显式确认** → 拿到肯定答复后同参数 + `--yes` 提交。**保留原 slug，别为改地址走删除-重建**（slug 发布后不可改）。
 3. 只改元信息（不带 path，无预览链接、直接提交）：可改哪些项看 `update --help-json`，按铁律 2 先告知再加 `--yes`。
-4. 改密码档：`--visibility password --access-password ...`；给现有密码档改密只传 `--access-password`。具体看 `--help-json`。
+4. 改密码档：`--visibility password --access-password ...`；给现有密码档改密只传 `--access-password`。具体看 `--help-json`。密码的来源和复述按铁律 2 处理。
 
 ### C. 查看我的 Toy 与统计
 
@@ -207,6 +210,7 @@ toy notify --new --json
 
 - 不要解析人类 help 文本（`toy -h` 给用户看，AI 用 `--help-json`）。
 - 不要凭记忆构造 flag（命令可能升级、也可能因构建渠道而不同，每次都验）。
+- 不要不问用户就跑 `toy upgrade` 或安装脚本：两者都会从远端下载并替换本机二进制。缺功能时先 `toy upgrade --check`，用户同意后再升级。
 - 不要在用户看过预览并**明确确认**前给 `create`/`update` 加 `--yes`；也不要被动等用户开口，要按铁律 2 主动问一次「是否提交审核」。
 - 不要跳过内容预检就发包（绝对路径/根绝对跳转坑会让页面打开是坏的）；页内锚点 `href="#section"` 现已支持、不再报错，别再当成坑（见 `references/content-checklist.md` 第 2 节）。
 - 不要为改 slug 走「删除-重建」，除非用户明确要换地址（slug 发布后不可改，更新时保留）。
