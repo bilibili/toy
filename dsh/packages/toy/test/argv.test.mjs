@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict'
+import { homedir } from 'node:os'
+import { join } from 'node:path'
 import { test } from 'node:test'
 
 import { buildPublishIntent, describeIntent, normalizeHostPath } from '../src/argv.js'
@@ -79,7 +81,7 @@ test('normalizes shell-quoted, file-URL and home-relative host paths', () => {
   assert.equal(normalizeHostPath("'/tmp/my toy.zip'"), '/tmp/my toy.zip')
   assert.equal(normalizeHostPath('"/tmp/my toy.zip"'), '/tmp/my toy.zip')
   assert.equal(normalizeHostPath('file:///tmp/my%20toy.zip'), '/tmp/my toy.zip')
-  assert.equal(normalizeHostPath('~/Desktop/my toy.zip'), `${process.env.HOME}/Desktop/my toy.zip`)
+  assert.equal(normalizeHostPath('~/Desktop/my toy.zip'), join(process.env.HOME ?? homedir(), 'Desktop', 'my toy.zip'))
   assert.equal(normalizeHostPath('  /tmp/plain  '), '/tmp/plain')
 })
 

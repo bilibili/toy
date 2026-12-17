@@ -1,13 +1,14 @@
-# bilibili Toy — Agent Skill + DSH 插件
+# bilibili Toy — Agent Skill + DSH 插件 + MCP Server
 
 [English](README.en.md) · 简体中文
 
-两种独立的方式让 AI Agent 驱动 B 站 **Toy** 创作者平台：
+三种方式让 AI Agent 驱动 B 站 **Toy** 创作者平台：
 
 - **Agent Skill（技能包）** — [`skills/toy`](skills/toy/SKILL.md)，采用 [Agent Skills 规范](https://github.com/agentskills/agentskills)。一条命令即可安装到 Claude Code、Codex、Cursor、DeepSeek Harness 等 50+ 主流 Agent。
 - **DSH 插件** — [`dsh/`](dsh/)，[DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) 的插件 bundle，内置完整 Web UI 和 `toy_*` 模型工具。
+- **MCP Server 与 Agent Plugins 插件** — [`dsh/packages/toy-mcp`](dsh/packages/toy-mcp/README.md) 基于共享核心提供 stdio MCP Server；根目录 [`plugin.json`](plugin.json) + [`mcp.json`](mcp.json) 按 Agent Plugins 1.0.0 把 Skill 与 MCP 打成一个插件包。
 
-二者都封装官方 [`toy`](https://github.com/bilibili/toy) CLI。Skill 承载文档与工作流；插件则把安全闸门（**预览 → 显式确认 → 提交审核**）落实为代码约束。
+三者都封装官方 [`toy`](https://github.com/bilibili/toy) CLI。Skill 承载文档与工作流；DSH 插件和 MCP Server 共享同一套核心与安全闸门（**预览 → 显式确认 → 提交审核**），把约束落实为代码。
 
 ## 目录
 
@@ -15,19 +16,20 @@
 - [快速开始](#快速开始)
 - [Skill](#skill)
 - [DSH 插件](#dsh-插件)
+- [MCP Server 与 Agent Plugins](#mcp-server-与-agent-plugins)
 - [项目结构](#项目结构)
 - [开发与贡献](#开发与贡献)
 - [License](#license)
 
 ## 核心特性
 
-| | Skill | DSH 插件 |
-|---|---|---|
-| 定位 | 工作流 + 检查清单 | Web UI + 模型工具 |
-| 安全闸门 | 文档约束 | **代码强制**（预览 → 确认 → 提交、包体指纹、预检拦截） |
-| 安装方式 | `npx skills add` | `dsh plugin --profile web add <tgz>` |
-| 覆盖 Agent | Claude Code · Codex · Cursor · DSH · … 50+ | 仅 DSH |
-| 更新方式 | `npx skills update` | 重新 `add` 新 Release tarball |
+| | Skill | DSH 插件 | MCP Server / Agent Plugins |
+|---|---|---|---|
+| 定位 | 工作流 + 检查清单 | Web UI + 模型工具 | MCP 模型工具 + Skill（Agent Plugins 包） |
+| 安全闸门 | 文档约束 | **代码强制**（预览 → 确认 → 提交、包体指纹、预检拦截） | **代码强制**（与 DSH 共享 `toy-core`） |
+| 安装方式 | `npx skills add` | `dsh plugin --profile web add <tgz>` | Agent Plugins 1.0.0 客户端加载目录 / 手动配置 MCP |
+| 覆盖 Agent | Claude Code · Codex · Cursor · DSH · … 50+ | 仅 DSH | 支持 MCP 或 Agent Plugins 1.0.0 的客户端 |
+| 更新方式 | `npx skills update` | 重新 `add` 新 Release tarball | 替换新 Release 归档 |
 
 ### 插件安全模型速览
 
@@ -159,7 +161,7 @@ npx skills update
 | `skillTimeoutMs` | `180000` | Skill 安装/更新超时 |
 | `env` | `{}` | 传给 `toy` 进程的额外环境变量 |
 
-CLI 进程继承环境时会剔除 harness 凭据（`DSH_*` 及 `*_KEY`/`*_TOKEN`/`*_SECRET`/`*_PASSWORD` 均不透传），缺什么通过 `env` 显式补充。
+CLI 进程继承环境时会按变量名分段剔除凭据（`DSH_*` 及含 `KEY`/`TOKEN`/`SECRET`/`PASSWORD`/`CREDENTIAL`/`COOKIE`/`AUTH` 段的变量均不透传，`TOKENIZERS_PARALLELISM`、`AUTHOR` 这类非凭据名称保留），缺什么通过 `env` 显式补充。
 
 ### 已知限制
 
@@ -169,9 +171,33 @@ CLI 进程继承环境时会剔除 harness 凭据（`DSH_*` 及 `*_KEY`/`*_TOKEN
 - **预检不是最终权威**。上传大小上限跟账号有关，本地不强制，由服务端/CLI 决定。
 - **Skill 安装位置有优先级**。项目级（`.agents/skills`）高于用户级（`~/.agents/skills`）；面板卡片更新的是全局作用域，项目内的需自行运行 `npx skills`。
 
+## MCP Server 与 Agent Plugins
+
+DSH 与 MCP 共用 [`dsh/packages/toy-core`](dsh/packages/toy-core) 中的 Harness 无关核心：CLI 进程边界、预检、包/封面/图标指纹、pending store、发布/提交/清史闸门和 `toy_*` 工具契约。DSH 插件保留自己的 Cordis 入口、Typert Remote、Web UI 和 tool cards；[`dsh/packages/toy-mcp`](dsh/packages/toy-mcp/README.md) 是独立的 stdio MCP Server，向模型暴露同样的 8 个 `toy_*` 工具与返回结构。
+
+- **确认通道**：优先使用 MCP `elicitation/create`；客户端不支持时打开只绑定 `127.0.0.1` 的一次性浏览器确认页（校验 `Host`/`Origin`/`Sec-Fetch-Site`，页面内容来自 Host 侧 pending 数据，nonce 不进工具输出或日志）。两者都不可用时 fail closed，绝不提交。
+- **登录**：`toy_account action=login` 立即返回授权 URL，之后用 `toy_account action=status` 轮询，不阻塞工具调用。
+- **Agent Plugins 1.0.0**：根目录 [`plugin.json`](plugin.json) + [`mcp.json`](mcp.json) 按规范的固定路径打包 `skills/toy` 与 `mcp/server.js`；`npx skills add bilibili/toy` 渠道保持不变。CI 在 `agent-plugin-v*` tag 上构建干净的目录归档（`bilibili-toy-agent-plugin-<version>.tar.gz` / 稳定名 `bilibili-toy-agent-plugin.tar.gz`），不把整个仓库或生成物提交进 git。
+- **前置条件**：MCP Server 需要宿主机 Node.js 22+、已安装并登录的 `toy` CLI（与 DSH 相同）；其余环境变量配置见 [toy-mcp README](dsh/packages/toy-mcp/README.md)。
+- **Web UI 不在 Agent Plugins 规范内**：其他 harness 得到的是 Skill + MCP 工具，不是 DSH 面板；DSH 继续使用原生插件，其 tarball 仍不内嵌 Skill。
+
+```sh
+# 本地验证 Agent Plugins 清单与固定路径
+node scripts/build-agent-plugin.mjs --check
+
+# 构建单文件 MCP Server（Agent Plugins 归档使用）
+pnpm --dir dsh --filter @bilibili/toy-mcp build
+```
+
 ## 项目结构
 
 ```
+plugin.json               # Agent Plugins 1.0.0 清单（Skill + MCP）
+mcp.json                  # Agent Plugins MCP 配置（stdio，node ${PLUGIN_ROOT}/mcp/server.js）
+mcp/
+  server.js               # 本地 checkout 启动器；Release 归档中替换为打包后的单文件 server
+scripts/
+  build-agent-plugin.mjs  # Agent Plugins 校验与归档目录组装
 skills/
   toy/
     SKILL.md              # 技能定义（YAML frontmatter: name, description）
@@ -184,25 +210,29 @@ skills/
 tests/                    # toy_doctor.py 的标准库 unittest 回归（不随 Skill 分发）
 dsh/
   package.json            # 私有 pnpm workspace（构建/测试工具链）
-  packages/toy/           # @bilibili/dsh-toy bundle：Host、Web UI、测试
+  packages/toy-core/      # @bilibili/toy-core：Harness 无关核心 + 共享工具契约
+  packages/toy/           # @bilibili/dsh-toy：DSH 适配器（Host、Web UI、tests）
+  packages/toy-mcp/       # @bilibili/toy-mcp：stdio MCP 适配器与单文件构建
   packages/dsh-typert-protocol/  # 构建目标使用的 vendored Typert 协议
-.github/workflows/        # CI：构建/测试，以及 tag 驱动的 Release tarball
+.github/workflows/        # CI：DSH 插件 / Agent Plugins 的构建、测试与 Release
 ```
 
 ## 开发与贡献
 
 ```sh
 pnpm --dir dsh install    # 安装构建/测试工具链
-pnpm --dir dsh check      # build + node:test 套件（用 fake-toy.mjs，不碰真实平台）
+pnpm --dir dsh check      # 构建 + 全部 workspace node:test 套件（fake-toy.mjs，不碰真实平台）
+node scripts/build-agent-plugin.mjs --check   # 校验根 Agent Plugins 清单/固定路径
 python3 -m unittest discover -s tests -p 'test_*.py' -v   # toy_doctor.py 回归（零依赖、离线）
 ```
 
-贡献者与 AI Agent 的工作规则、验证手册与 Release checklist 见根目录 [`AGENTS.md`](AGENTS.md)；插件开发另见 [`dsh/AGENTS.md`](dsh/AGENTS.md)。
+贡献者与 AI Agent 的工作规则、验证手册与 Release checklist 见根目录 [`AGENTS.md`](AGENTS.md)；插件开发另见 [`dsh/AGENTS.md`](dsh/AGENTS.md) 和 [`dsh/packages/toy-mcp/README.md`](dsh/packages/toy-mcp/README.md)。
 
 **重要约束（摘录）**
 
 - 永远不要用 Toy 写命令（publish / update / submit / bind / shared-storage 写入 / history clear / login / logout）打真实平台；测试统一使用 `fake-toy.mjs` + 一次性 `DSH_HOME`。只读查询（list / stats / history）允许。
-- 不要给插件内嵌一份 Skill 副本，也不要加 `skill/` 构建步骤。
+- `skills/toy` 是唯一 Skill 副本：DSH 插件不内嵌它；Agent Plugins 归档从同一目录打包，不要新增 `skill/` 副本或为 Skill 增加构建步骤。
+- 不提交 `dsh/packages/toy/lib/`、`dsh/packages/toy-mcp/dist/`、`release/`、`node_modules/`、`*.tgz` 等生成/安装产物。
 - 不走 npm 发布渠道；CI 使用自动 `GITHUB_TOKEN` 创建 Release。
 - 不推 tag、不 force-push `main`、不合并 PR，除非人类明确要求该操作。
 

@@ -16,6 +16,8 @@ license: MIT
 
 - 老的脚本式发布链路 —— 本 skill 取代它，统一走官方 `toy` 二进制。
 
+如果当前会话提供了 `toy_*` 模型工具（如 DSH 插件或 MCP Server 的 `toy_account` / `toy_list` / `toy_publish` / `toy_submit` 等），优先使用这些工具：它们与本 Skill 共享同一套预览 → 确认 → 提交安全闸门。只有会话没有提供这些工具时，才按本文档直接调用 `toy` CLI。
+
 ## 前置条件
 
 1. `toy` 已安装。检测 `command -v toy`，没装时把 `references/installation.md` 里的安装命令给用户，**用户同意后**再执行。安装脚本会从远端下载二进制，不要不问就跑。

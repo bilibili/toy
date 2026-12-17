@@ -3,6 +3,11 @@
 A **Web UI** and a set of model tools for the Bilibili [Toy](https://www.bilibili.com/toy)
 creator CLI ([`toy`](https://github.com/bilibili/toy)), inside dsh.
 
+The harness-neutral operations and shared `toy_*` tool contract live in
+[`@bilibili/toy-core`](../toy-core); this package is the DSH adapter (Cordis
+entry, `toy_*` tools, Typert Remote and Web UI). The stdio MCP adapter is
+[`@bilibili/toy-mcp`](../toy-mcp/README.md).
+
 Open the **bilibili Toy** entry in the left sidebar: browse your Toys, read PV/UV
 stats, run the local package precheck, prepare a publish and look at the preview
 — and only then explicitly submit it for review. The same operations are
@@ -187,8 +192,10 @@ Every field is optional; defaults are in `cordis.patch.yml` as comments.
 | `env` | `{}` | Extra environment entries for the `toy` process |
 
 The CLI process gets the ambient environment with harness credentials removed
-(`DSH_*` and any `*_KEY`/`*_TOKEN`/`*_SECRET`/`*_PASSWORD` variables are not
-forwarded); add anything it needs through `env`.
+(`DSH_*` and variables with a `KEY`/`TOKEN`/`SECRET`/`PASSWORD`/`CREDENTIAL`/
+`COOKIE`/`AUTH` name segment such as `*_KEY` or `*_COOKIE` are not forwarded;
+non-secret names such as `TOKENIZERS_PARALLELISM` and `AUTHOR` are kept); add
+anything it needs through `env`.
 
 ## Known limitations
 

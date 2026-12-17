@@ -11,3 +11,5 @@ dsh/packages/toy/lib/
 
 # macOS
 .DS_Store
+release/
+dsh/packages/toy-mcp/dist/
