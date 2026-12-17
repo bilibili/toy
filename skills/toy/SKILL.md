@@ -78,7 +78,7 @@ AI 的正确姿势：
 
 `toy` 只打包上传，**本地不校验包内容**（提交时只有少数几条硬限制会拦，如入口 index.html 体积，见下）。toy 页面跑在 `/toy/<slug>/` 子路径下，绝对路径资源、根绝对跳转等会让页面白屏 / 404 / 链接错乱——包能传、审核可能也过，但打开是坏的。（注：页内锚点 `href="#section"` 现已支持，不再是坑，见 `references/content-checklist.md` §2。）
 
-`create` / `update` 带 path 前，按 `references/content-checklist.md` 对 `<path>` 做内容预检：优先用清单里提供的自动化预检手段，跑不了再照清单 §1–§6 人肉过一遍高频坑（绝对路径、hash 路由 vs history 路由、构建产物 vs 源码、封面、slug 不可改）。有 ERROR 先给用户、修完再传，别硬传；**有 WARN 也要逐条说给用户听**（WARN 不改退出码、汇总行照样写 `passed`，跳过就等于没查）。
+`create` / `update` 带 path 前，按 `references/content-checklist.md` 对 `<path>` 做内容预检：优先用清单里提供的自动化预检手段，跑不了再照清单 §1–§6 及 §9 人肉过一遍高频坑（绝对路径、hash 路由 vs history 路由、构建产物 vs 源码、封面、slug 不可改、外部请求域名与已授权清单精确一致）。有 ERROR 先给用户、修完再传，别硬传；**有 WARN 也要逐条说给用户听**（WARN 不改退出码、汇总行照样写 `passed`，跳过就等于没查）。
 
 HTML 文档体积有**两条线，severity 不同，别混**（详见清单 §8）：
 
