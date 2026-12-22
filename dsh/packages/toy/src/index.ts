@@ -12,8 +12,7 @@
 
 import type { Context } from '@deepseek-ai/cordis'
 
-import { resolveConfig } from './host/config.ts'
-import type { Config } from './host/config.ts'
+import { Config, resolveConfig } from './host/config.ts'
 import { ToyController } from './host/controller.ts'
 import { createToyService } from './host/service.js'
 import type { ToyLogger } from './host/service-api.ts'
@@ -51,8 +50,8 @@ export function apply(rawCtx: unknown, rawConfig?: Config): void {
   )
 }
 
-export { resolveConfig } from './host/config.ts'
-export type { Config, ResolvedConfig } from './host/config.ts'
+export { Config, resolveConfig } from './host/config.ts'
+export type { ResolvedConfig } from './host/config.ts'
 export { createToyService } from './host/service.js'
 export { ToyController } from './host/controller.ts'
 export type { ToyService } from './host/service-api.ts'

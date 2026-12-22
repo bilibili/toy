@@ -3,6 +3,8 @@
  * complete settings the Host operations receive.
  */
 
+import Schema from '@deepseek-ai/schemastery'
+
 import type { ToyServiceConfig } from './service-api.ts'
 
 /** Read-only CLI calls. */
@@ -33,6 +35,21 @@ export interface Config {
   readonly skillTimeoutMs?: number
   readonly env?: Readonly<Record<string, string | undefined>>
 }
+
+/** Runtime schema shown by DSH's plugin settings form. */
+export const Config = Schema.object({
+  binary: Schema.string().default('').description('Path to the toy CLI binary. Empty resolves toy from PATH or ~/.local/bin/toy.'),
+  timeoutMs: Schema.number().default(DEFAULT_TIMEOUT_MS).description('Timeout for read-only CLI calls, in milliseconds.'),
+  uploadTimeoutMs: Schema.number().default(DEFAULT_UPLOAD_TIMEOUT_MS).description('Timeout for package upload and submit, in milliseconds.'),
+  loginTimeoutMs: Schema.number().default(DEFAULT_LOGIN_TIMEOUT_MS).description('Timeout while waiting for browser OAuth, in milliseconds.'),
+  maxOutputBytes: Schema.number().default(DEFAULT_MAX_OUTPUT_BYTES).description('Maximum captured CLI output per call, in bytes.'),
+  precheck: Schema.union(['block', 'warn', 'off']).default('block').description('Local package precheck: block uploads on ERROR, only warn, or turn it off.'),
+  pendingTtlMs: Schema.number().default(DEFAULT_PENDING_TTL_MS).description('Lifetime of a prepared preview before it can no longer be submitted, in milliseconds.'),
+  agentsHome: Schema.string().default('').description('Agents root scanned by the skills CLI. Empty uses DSH_AGENTS_HOME or ~/.agents.'),
+  skillAgent: Schema.string().default('codex').description('Agent name passed to npx skills add; must use .agents/skills paths.'),
+  skillTimeoutMs: Schema.number().default(180_000).description('Timeout for npx skills add/update, in milliseconds.'),
+  env: Schema.dict(Schema.string()).default({}).description('Extra environment entries for the toy process. Secrets here are never printed.'),
+}) as unknown as Schema<Config>
 
 /** Resolved settings, including the skill-provider options the entry uses. */
 export interface ResolvedConfig extends ToyServiceConfig {

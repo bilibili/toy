@@ -11,7 +11,7 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { after, test } from 'node:test'
 
-import { createToyService, resolveConfig } from '../lib/index.js'
+import { Config, createToyService, resolveConfig } from '../lib/index.js'
 
 const FAKE_TOY = fileURLToPath(new URL('./fixtures/fake-toy.mjs', import.meta.url))
 const OWNER = 'agent-1'
@@ -768,4 +768,12 @@ test('maps the plaza weekly, official-video and category payloads', async () => 
 test('rejects an official-video payload without a positive official mid', async () => {
   const svc = service({ config: { env: { FAKE_TOY_OFFICIAL_MID: '0' } } })
   await assert.rejects(svc.plazaOfficialVideos(3), /plaza official-videos/)
+})
+
+test('exports the plugin settings schema with safe defaults', () => {
+  const config = Config({})
+  assert.equal(config.binary, '')
+  assert.equal(config.precheck, 'block')
+  assert.equal(config.skillAgent, 'codex')
+  assert.deepEqual(config.env, {})
 })

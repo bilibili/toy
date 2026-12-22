@@ -1,6 +1,7 @@
 {
   "meta": {
-    "title": "bilibili Toy",
-    "description": "通过 toy CLI 发布、更新、预览与查看 B 站 Toy 页面，带「预览 → 确认 → 提交审核」闸门。"
+    "title": "bilibili Toy 创作与发布",
+    "description": "在 DSH 内创作、预检、预览并提交 B 站 Toy 的 Agent 工作台。安装 Toy Skill 后可直接在对话里让 Agent 生成或发布，也支持账号、作品、数据、通知和发布历史。需要官方 toy CLI ≥ v0.8.1 和网络；本地包会通过 CLI 上传到 B 站 Toy，登录凭据由 CLI 管理且不进入模型上下文。本插件不额外收费；模型服务及 Toy 平台的计费/配额以各自提供方规则为准。",
+    "detail": "docs/DETAIL.zh.md"
   }
 }

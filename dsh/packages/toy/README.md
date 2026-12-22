@@ -170,7 +170,7 @@ The skill is documentation (workflow + checklists). The preview gate and the
 
 ## Configuration
 
-Every field is optional; defaults are in `cordis.patch.yml` as comments.
+Every field is optional. The runtime `Config` schema powers DSH's plugin settings form; the same defaults are also documented in `cordis.patch.yml`.
 
 | Field | Default | Meaning |
 |---|---|---|

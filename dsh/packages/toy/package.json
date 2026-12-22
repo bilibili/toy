@@ -1,7 +1,7 @@
 {
   "name": "@bilibili/dsh-toy",
   "version": "0.2.4",
-  "description": "A full Web UI and model tools for the Bilibili Toy creator CLI: browse and inspect your Toys, run the local package precheck, preview a publish, then explicitly confirm it for review. The skill is installed and updated through the skills CLI.",
+  "description": "An agent-first workbench and model tools for Bilibili Toy creators: generate or publish from chat, run local prechecks, preview, explicitly confirm submission, and inspect Toys, stats, notifications and history through the official toy CLI.",
   "type": "module",
   "main": "lib/index.js",
   "types": "lib/types/index.d.ts",
@@ -44,14 +44,16 @@
     "locale/*.json",
     "icon.svg",
     "README.md",
+    "docs",
     "icon.png"
   ],
   "keywords": [
     "dsh",
     "dsh-plugin",
-    "toy",
     "bilibili",
-    "cli"
+    "toy",
+    "agent",
+    "creator"
   ],
   "license": "MIT",
   "icon": "./icon.png",
@@ -59,18 +61,16 @@
     "dsh": ">=0.2.1-rc.2 <0.3.0"
   },
   "scripts": {
-    "build": "node -e \"require('node:fs').rmSync('lib',{recursive:true,force:true})\" && tsdown && tsc && tsdown -c tsdown.client.config.ts",
+    "build": "node -e \"require('node:fs').rmSync('lib',{recursive:true,force:true})\" && tsdown && tsc && tsdown -c tsdown.client.config.ts && node scripts/bundle-typert.mjs",
     "typecheck": "tsc --noEmit",
     "test": "pnpm build && node --test test/*.test.mjs",
     "prepublishOnly": "pnpm build",
     "prepack": "pnpm build"
   },
-  "dependencies": {
-    "zod": "^4.4.3"
-  },
   "peerDependencies": {
     "@deepseek-ai/cordis": "~4.0.5",
-    "@deepseek-ai/dsh-typert-protocol": ">=0.2.1-rc.2 <0.3.0"
+    "@deepseek-ai/dsh-typert-protocol": ">=0.2.1-rc.2 <0.3.0",
+    "@deepseek-ai/schemastery": "^3.18.5"
   },
   "devDependencies": {
     "@deepseek-ai/cordis": "4.0.5",
@@ -82,7 +82,10 @@
     "react": "18.3.1",
     "react-dom": "18.3.1",
     "tsdown": "^0.22.2",
-    "typescript": "^6.0.3"
+    "typescript": "^6.0.3",
+    "@deepseek-ai/schemastery": "^3.18.5",
+    "esbuild": "^0.25.0",
+    "zod": "^4.4.3"
   },
   "dsh": {
     "bundle": {
