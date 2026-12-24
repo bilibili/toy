@@ -64,7 +64,7 @@ implementation, so the safety rules cannot drift between them.
    bundle does not retry in a loop.
 
    Core model tools (`toy_account`, `toy_list`, `toy_stats`, `toy_precheck`,
-   `toy_publish`, `toy_submit`) also emit `dsh-go/view` `presentationMeta`
+   `toy_workspace`, `toy_publish`, `toy_submit`) also emit `dsh-go/view` `presentationMeta`
    tool cards for mobile `dsh-go` clients while remaining ignored on desktop web.
    In DSH 0.3 Web/Desktop, `toy_publish` can be followed by an `action-card`
    block that renders an in-chat preview/confirmation card; clicking **提交审核**

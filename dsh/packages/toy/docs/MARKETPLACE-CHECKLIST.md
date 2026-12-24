@@ -27,7 +27,7 @@
 ## 可选 P1
 
 - [x] 对话内确认卡：提交确认（`bilibili_toy_submit`）；预检/数据反馈卡片后续可扩展；
-- [ ] 当前工作区自动识别 Toy 包，减少手填宿主路径；仍待做
+- [x] 当前工作区识别 Toy 包：`toy_workspace` 扫描当前会话 cwd 的 `index.html` / `.zip` 候选
 - [ ] 长任务进度 / pending 状态 / 发布恢复；
 - [x] DSH Go 原生工具卡（`presentationMeta`）与手机 Web 适配；独立工作台视图另议；
 - [ ] 发布模板 / 制作台入口。

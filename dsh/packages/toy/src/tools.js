@@ -21,6 +21,9 @@
  * @module dsh-toy/tools
  */
 
+import { readdir } from 'node:fs/promises'
+import { basename, join, resolve, sep } from 'node:path'
+
 import { packageFingerprint } from './precheck.js'
 import { MAX_PAGE_SIZE } from './host/service.js'
 import {
@@ -32,6 +35,46 @@ import {
   submitCardView,
   toolCard,
 } from './tool-cards.js'
+
+const WORKSPACE_SKIP = new Set(['node_modules', '.git', '.dsh', '.cache', '.next', '.nuxt', 'coverage'])
+const WORKSPACE_MAX_DEPTH = 4
+const WORKSPACE_MAX_CANDIDATES = 12
+
+/**
+ * Find likely Toy packages in a DSH workspace without reading file contents.
+ * The session cwd is normally a project directory; a bounded scan keeps large
+ * monorepos cheap and returns the choices for the agent to confirm.
+ * @param {string} root Workspace root.
+ * @returns {Promise<{ cwd: string, candidates: Array<{ path: string, kind: string, title: string }>, truncated: boolean }>}
+ */
+export async function discoverWorkspacePackages(root) {
+  const cwd = resolve(root)
+  const candidates = []
+  let truncated = false
+  const queue = [{ dir: cwd, depth: 0 }]
+  let visited = 0
+  while (queue.length > 0 && candidates.length < WORKSPACE_MAX_CANDIDATES) {
+    const { dir, depth } = queue.shift()
+    if (++visited > 500) { truncated = true; break }
+    let entries
+    try { entries = await readdir(dir, { withFileTypes: true }) } catch { continue }
+    const names = new Set(entries.map(entry => entry.name))
+    if (names.has('index.html') && (depth > 0 || names.size > 0)) {
+      candidates.push({ path: dir, kind: 'directory', title: basename(dir) })
+    }
+    for (const entry of entries) {
+      if (entry.isFile() && entry.name.toLowerCase().endsWith('.zip')) {
+        candidates.push({ path: join(dir, entry.name), kind: 'zip', title: entry.name.slice(0, -4) })
+      }
+      if (!entry.isDirectory() || entry.isSymbolicLink() || WORKSPACE_SKIP.has(entry.name) || entry.name.startsWith('.')) continue
+      if (depth < WORKSPACE_MAX_DEPTH) queue.push({ dir: join(dir, entry.name), depth: depth + 1 })
+    }
+    if (candidates.length > WORKSPACE_MAX_CANDIDATES) { candidates.length = WORKSPACE_MAX_CANDIDATES; truncated = true }
+  }
+  if (queue.length > 0) truncated = true
+  const rel = value => value === cwd ? '.' : value.startsWith(cwd + sep) ? value.slice(cwd.length + 1) : value
+  return { cwd, candidates: candidates.map(item => ({ ...item, path: rel(item.path) })), truncated }
+}
 
 const SUBMIT_LABEL = 'Submit for review'
 const CANCEL_LABEL = 'Not now'
@@ -406,6 +449,37 @@ export function registerLaunchTools(ctx, service) {
       }
       const records = await service.history(path)
       return { ok: true, records }
+    }),
+  })
+
+  register({
+    name: 'toy_workspace',
+    description: 'Find likely Toy packages (directories containing index.html, plus .zip files) in the current DSH workspace. Call this before toy_publish when the user says "publish this project" but did not give a path; use an explicit path override only when needed.',
+    parameters: {
+      type: 'object',
+      additionalProperties: false,
+      properties: {
+        path: { type: 'string', description: 'Optional workspace root to scan; defaults to the current session cwd.' },
+      },
+    },
+    output: TOOL_OUTPUT,
+    execute: safe(async (args, exec) => {
+      const root = typeof args.path === 'string' && args.path !== ''
+        ? args.path
+        : exec?.agent?.session?.header?.cwd
+      if (typeof root !== 'string' || root === '') {
+        return failure('workspace-unavailable', 'No session cwd is available; pass a path to scan explicitly.')
+      }
+      const found = await discoverWorkspacePackages(root)
+      return {
+        ok: true,
+        cwd: found.cwd,
+        candidates: found.candidates,
+        truncated: found.truncated,
+        hint: found.candidates.length === 0
+          ? 'No index.html or .zip candidates found; ask the user for the package path.'
+          : 'Choose the intended candidate and confirm it with the user before toy_publish.',
+      }
     }),
   })
 
