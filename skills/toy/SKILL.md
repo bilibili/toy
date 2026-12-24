@@ -67,6 +67,15 @@ AI 的正确姿势：
 3. **主动发起一次显式确认**（AskUserQuestion 或等价的明确询问），别只被动说「看完告诉我」。把「即将提交审核」+ 改动摘要（目标 Toy 的 `id`/`title`/`slug`、这次改了什么、slug 保持不变）一起摆出来，请用户明确回「提交 / 不提交」。**只有拿到明确肯定答复，才用同样的参数重跑并加 `--yes`。** 用户没回、回得含糊（如「嗯」「好」不指向提交动作）或说要再改，都不加 `--yes`。
 4. 提交成功后 `--json` 会返回 `{id, status, preview_url}`，把 `id`/`status` 给用户。
 
+对话内确认卡（DSH Web/桌面可用时）：
+
+- 当 `toy_publish` 已经返回 `pending_id`，你可以在**最终回答末尾**附一个顶层 `action-card` 代码块，让用户直接点「提交审核」。代码块之前先用一两句话说明变化和预览，不要声称已经提交。
+- 只写一个代码块，`action` 固定为 `bilibili_toy_submit`，`details` 从工具结果原样取：
+  ```action-card
+  {"action":"bilibili_toy_submit","title":"提交 Toy 审核","brief":"确认后提交这次 Toy 发布/更新。","details":{"pendingId":"<pending_id>","title":"<作品标题>","summary":"<toy_publish 的 summary>","previewUrl":"<preview_url>","action":"create"}}
+  ```
+- 用户点击卡片上的「提交审核」才会调用提交；点击前不要调用 `toy_submit`。如果用户要求改动、没有 `pending_id`，或当前环境没有显示卡片，就继续使用 `toy_submit` 的确认问题。
+
 铁律细节：
 
 - 非交互场景（AI 调用）下，`--json` 不带 `--yes` = 只预览不提交；带 `--yes` = 直接提交。**绝不在用户看过预览并明确确认前加 `--yes`**。给出预览后要主动问一次「是否提交审核」，而不是被动等用户开口——弱提示（「看完告诉我」）容易让用户以为已经在走审核。

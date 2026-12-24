@@ -31,8 +31,11 @@ implementation, so the safety rules cannot drift between them.
 
 ## Requirements
 
-1. **dsh** `0.2.1-rc.2` or newer in the `0.2.x` line (the package's
+1. **dsh** `0.2.1-rc.2` or newer in the `0.2.x`/`0.3.x` lines (the package's
    `engines.dsh`; an incompatible runtime is rejected before the bundle loads).
+   The optional in-chat publish confirmation card uses DSH's `actionCards`
+   service (available in DSH 0.3 Web/Desktop); older hosts keep the tool and
+   workbench flow.
 2. **The `toy` binary** (v0.8.1 or newer recommended; `toy upgrade` updates
    it). Feature-specific requirements: the live Toy square (`toy plaza`, on the
    consumer home) needs v0.8.1+ and shows an upgrade error on older binaries;
@@ -63,6 +66,9 @@ implementation, so the safety rules cannot drift between them.
    Core model tools (`toy_account`, `toy_list`, `toy_stats`, `toy_precheck`,
    `toy_publish`, `toy_submit`) also emit `dsh-go/view` `presentationMeta`
    tool cards for mobile `dsh-go` clients while remaining ignored on desktop web.
+   In DSH 0.3 Web/Desktop, `toy_publish` can be followed by an `action-card`
+   block that renders an in-chat preview/confirmation card; clicking **提交审核**
+   invokes the same pending-intent submit path as `toy_submit`.
 4. **Node.js 22.20+** only for `npx skills` installs and for building from
    source. The `toy` binary and the dsh runtime do not need it.
 

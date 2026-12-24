@@ -2,7 +2,7 @@
 
 ## 已完成 / 可在仓库内核对
 
-- [x] `engines.dsh` 声明（`>=0.2.1-rc.2 <0.3.0`）
+- [x] `engines.dsh` 声明（`>=0.2.1-rc.2 <0.4.0`，含 DSH 0.3.x）
 - [x] bundle patch + Host/Client 导出
 - [x] 运行时 `Config` schema（DSH 插件设置表单）
 - [x] 中英文 `meta.title` / `meta.description`
@@ -11,6 +11,8 @@
 - [x] 路径/数据/费用/限制说明
 - [x] 无 runtime `dependencies`；依赖在构建时打包
 - [x] 测试覆盖 `Config` 默认值
+- [x] DSH Go 工具卡（`presentationMeta` / `dsh-go/view`）
+- [x] DSH 0.3 action-card：`toy_publish` 后的预览/提交确认卡（点击后走同一 pending-intent 提交）
 
 ## 提交前仍需外部动作
 
@@ -24,8 +26,8 @@
 
 ## 可选 P1
 
-- [ ] 对话内原生卡片：预检、预览、提交确认、数据反馈；
-- [ ] 当前工作区自动识别 Toy 包，减少手填宿主路径；
+- [x] 对话内确认卡：提交确认（`bilibili_toy_submit`）；预检/数据反馈卡片后续可扩展；
+- [ ] 当前工作区自动识别 Toy 包，减少手填宿主路径；仍待做
 - [ ] 长任务进度 / pending 状态 / 发布恢复；
-- [ ] DSH Go 原生 `dshGo` 视图与手机端适配；
+- [x] DSH Go 原生工具卡（`presentationMeta`）与手机 Web 适配；独立工作台视图另议；
 - [ ] 发布模板 / 制作台入口。

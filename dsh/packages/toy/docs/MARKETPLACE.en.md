@@ -34,7 +34,7 @@ Send a Toy from idea to review inside DSH: **agent creation â†’ local precheck â
 
 ## Requirements
 
-- DSH 0.2.x;
+- DSH 0.2.x or 0.3.x;
 - official `toy` CLI >= v0.8.1;
 - network access;
 - Node.js and npx for installing or updating Toy Skill;

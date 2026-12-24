@@ -17,6 +17,7 @@ import { ToyController } from './host/controller.ts'
 import { createToyService } from './host/service.js'
 import type { ToyLogger } from './host/service-api.ts'
 import { registerLaunchTools } from './tools.js'
+import { registerToyPublishCard } from './publish-card.ts'
 
 /** Plugin name; also the bundle row's module name. */
 export const name = 'toy'
@@ -36,6 +37,12 @@ export function apply(rawCtx: unknown, rawConfig?: Config): void {
   const service = createToyService(config, logger)
 
   registerLaunchTools(ctx, service)
+  // Optional conversation-level card. Use a scoped injection so load order does
+  // not decide whether the card exists; older hosts without actionCards simply
+  // never resolve this scope and keep the tool/workbench flow unchanged.
+  const injectActionCards = (ctx as { inject?: (deps: string[], callback: (scope: typeof ctx) => void) => void }).inject
+  if (typeof injectActionCards === 'function') injectActionCards.call(ctx, ['actionCards'], scope => { registerToyPublishCard(scope, service) })
+  else registerToyPublishCard(ctx, service)
 
   // Constructing the Remote service registers `ctx.toyPublisher` for the
   // browser half; the generated `./typert` artifact makes it gateway-visible.
@@ -56,4 +63,5 @@ export { createToyService } from './host/service.js'
 export { ToyController } from './host/controller.ts'
 export type { ToyService } from './host/service-api.ts'
 export { registerLaunchTools } from './tools.js'
+export { registerToyPublishCard, TOY_PUBLISH_CARD } from './publish-card.ts'
 export type * from './shared/types.ts'

@@ -58,7 +58,7 @@
   "license": "MIT",
   "icon": "./icon.png",
   "engines": {
-    "dsh": ">=0.2.1-rc.2 <0.3.0"
+    "dsh": ">=0.2.1-rc.2 <0.4.0"
   },
   "scripts": {
     "build": "node -e \"require('node:fs').rmSync('lib',{recursive:true,force:true})\" && tsdown && tsc && tsdown -c tsdown.client.config.ts && node scripts/bundle-typert.mjs",
@@ -68,8 +68,8 @@
     "prepack": "pnpm build"
   },
   "peerDependencies": {
-    "@deepseek-ai/cordis": "~4.0.5",
-    "@deepseek-ai/dsh-typert-protocol": ">=0.2.1-rc.2 <0.3.0",
+    "@deepseek-ai/cordis": "^4.0.5",
+    "@deepseek-ai/dsh-typert-protocol": ">=0.2.1-rc.2 <0.4.0",
     "@deepseek-ai/schemastery": "^3.18.5"
   },
   "devDependencies": {

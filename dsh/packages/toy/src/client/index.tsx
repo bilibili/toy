@@ -20,6 +20,7 @@ import { bindLocale } from './i18n.ts'
 import { ToyBundleSummary } from './BundleSummary.tsx'
 import { ToyMark } from './ToyMark.tsx'
 import { ToyPanel } from './ToyPanel.tsx'
+import { ToyActionCard } from './ToyActionCard.tsx'
 
 /** Plugin name, matching the host half and the bundle row. */
 export const name = 'toy-client'
@@ -52,6 +53,10 @@ interface LayoutService {
 /** The shell's new-session entry point; it can prefill the composer. */
 interface UiWorkspaceService {
   startSession(workspaceId?: string, options?: { readonly prompt?: string }): void
+}
+
+interface ActionCardsService {
+  register(descriptor: { readonly action: string; readonly locale: string; readonly Body: (props: any) => ReactNode }): () => void
 }
 
 interface ClientContext {
@@ -109,6 +114,21 @@ export async function apply(ctx: ClientContext): Promise<void> {
   // browser language. The context is kept so a service registered after this
   // plugin is still sampled; the copy hooks re-render on a language switch.
   ctx.effect(() => bindLocale(ctx), 'toy: locale binding')
+
+  // Optional DSH action-card body; older hosts without actionCards skip it.
+  const registerCardBody = (scope: typeof ctx): void => {
+    try {
+      const cards = scope.get('actionCards') as Partial<ActionCardsService> | undefined
+      if (cards?.register !== undefined) {
+        scope.effect(() => cards.register!({ action: 'bilibili_toy_submit', locale: 'actionCards', Body: ToyActionCard }), 'toy: publish action card body')
+      }
+    } catch {
+      // Action cards are an enhancement; the normal workbench/tool flow remains.
+    }
+  }
+  const injectActionCards = (ctx as { inject?: (deps: string[], callback: (scope: typeof ctx) => void) => void }).inject
+  if (typeof injectActionCards === 'function') injectActionCards.call(ctx, ['actionCards'], registerCardBody)
+  else registerCardBody(ctx)
 
   const namespace = ctx.get('remote.toyPublisher')
   if (namespace === undefined) {

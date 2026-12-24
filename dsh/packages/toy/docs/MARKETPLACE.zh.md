@@ -34,7 +34,7 @@
 
 ## 环境要求
 
-- DSH 0.2.x；
+- DSH 0.2.x / 0.3.x；
 - 官方 `toy` CLI ≥ v0.8.1；
 - 网络可用；
 - 安装/更新 Toy Skill 需要 Node.js 和 npx；
