@@ -1,16 +1,16 @@
 ---
 name: toy
-description: "通过 Toy CLI 完成 B站 Toy 平台的创作者操作（发布 / 更新 / 预览 / 查询 / 视频绑定 / 排查）。触发词：Toy 发布、发布 Toy、toy create、上传 Toy、Toy 更新、toy update、改 Toy 封面、改 Toy 密码、Toy 预览、Toy 提交审核、我的 Toy、toy mylist、Toy 列表、Toy 统计、toy stats、Toy PV/UV、Toy 登录、toy login、Toy 发布记录、toy history、toy cli、Toy 白屏、Toy 404、Toy 页面打不开、Toy 资源路径、Toy slug、Toy 绑定视频、绑视频、解绑视频、toy video、Toy 绑了哪些视频、视频页挂 Toy 入口、toy video mine、Toy 通知、我有什么通知、toy notify、入选今日推荐、入选每周必玩。当用户需要把本地前端项目/HTML/zip 发布或更新到 Toy 平台、查看自己的 Toy、看访问统计、把视频与 Toy 绑定或解绑、查创作者通知、排查发布后页面白屏/资源 404，或管理本地发布记录时使用此 skill。"
+description: "通过 Toy CLI 完成 B站 Toy 平台的创作者操作（发布 / 更新 / 预览 / 查询 / 视频绑定 / 共享存档 / CI 部署凭证 / 排查）。触发词：Toy 发布、发布 Toy、toy create、上传 Toy、Toy 更新、toy update、改 Toy 封面、改 Toy 密码、Toy 预览、Toy 提交审核、我的 Toy、toy mylist、Toy 列表、Toy 统计、toy stats、Toy PV/UV、Toy 登录、toy login、Toy 发布记录、toy history、toy cli、Toy 白屏、Toy 404、Toy 页面打不开、Toy 资源路径、Toy slug、Toy 绑定视频、绑视频、解绑视频、toy video、Toy 绑了哪些视频、视频页挂 Toy 入口、toy video mine、Toy 通知、我有什么通知、toy notify、入选今日推荐、入选每周必玩、Toy 共享存档、多个 Toy 共用存档、Deploy Token、CI 自动发布 Toy、GitHub Actions 更新 Toy、Toy 广场、本周必玩、Toy 官号视频。当用户需要把本地前端项目/HTML/zip 发布或更新到 Toy 平台、查看自己的 Toy、看访问统计、把视频与 Toy 绑定或解绑、管理共享存档、为 CI/CD 创建或撤销部署凭证、浏览广场公开内容、查创作者通知、排查发布后页面白屏/资源 404，或管理本地发布记录时使用此 skill。"
 license: MIT
 ---
 
 # toy: Toy 平台创作者 CLI
 
-通过 `toy` 二进制（cobra CLI，服务端 OAuth 登录）完成 Toy 平台的创作者侧操作：打包发布、更新、预览、查询、视频绑定。本 skill 不写命令矩阵 —— CLI 自描述足够，写死字段名只会与代码漂移。Skill 只承载工作流和铁律。
+通过 `toy` 二进制（cobra CLI，服务端 OAuth 登录）完成 Toy 平台的创作者侧操作：打包发布、更新、预览、查询、视频绑定、共享存档、CI 部署凭证。本 skill 不写命令矩阵 —— CLI 自描述足够，写死字段名只会与代码漂移。Skill 只承载工作流和铁律。
 
 ## 何时使用
 
-用户提到把本地项目/HTML/zip 发布到 toy、更新已有 Toy、看自己的 Toy 列表或访问统计、把视频与 Toy 绑定或解绑、查发布记录等创作者场景。
+用户提到把本地项目/HTML/zip 发布到 toy、更新已有 Toy、看自己的 Toy 列表或访问统计、把视频与 Toy 绑定或解绑、让多个 Toy 共用一份玩家存档、在 CI/CD 里自动更新 Toy、看广场的本周必玩或分类列表、查发布记录等创作者场景。
 
 不要用于：
 
@@ -37,9 +37,12 @@ JSON 字段语义：
 | 字段 | 用途 |
 | --- | --- |
 | `commands[].path` | 命令路径数组，如 `["create"]`、`["history","clear"]` |
+| `commands[].subcommands` | 子命令，结构同上一层；命令组（如 `video`）的具体动作在这里 |
+| `commands[].long` | 命令说明：服务端约束、影响范围、配额、在 CI 里怎么用都写在这。第一次用某个命令前读一遍，转述给用户时以它为准 |
 | `commands[].args` | 位置参数 `{min, max, names, variadic}` |
 | `commands[].flags` | 本层 flag 列表，每条含 `type/default/choices/required` |
 | `commands[].writes` | true 表示业务写操作（如 `create`/`update`） |
+| `commands[].annotations.risk` | 写操作的风险标注；有值就按铁律 5 先确认 |
 | `global_flags` | 全局 flag（如 `--json`） |
 
 ### 缺功能时检查新版本
@@ -73,6 +76,7 @@ AI 的正确姿势：
 - 纯改元信息（`update` 不带 path）没有预览链接，是**直接提交审核**。这种也要先 AskUserQuestion 告知「即将提交审核：<改动摘要>」再加 `--yes`。
 - `--visibility password` 必须配 `--access-password`（4-32 字符）；只传 `--access-password` 会按 password 档处理。具体取值/约束以 `--help-json` 的 `choices` 为准。
 - 访问密码只用用户明确给出的值：没给就问，别自己编，也别拿用户的 B 站账号密码或其他凭据去填。密码只出现在这条命令的参数里；确认摘要和执行后的回复写「已设置访问密码」即可，不要复述密码本身。
+- 开了仅 App 内访问的 Toy，用手机或电脑浏览器打开只会看到「请在 App 内打开」的引导页，这是预期行为。交付链接时告诉用户要在哔哩哔哩 App 里打开；用户反馈浏览器里看不到内容时，先核对是不是开了这一项。
 
 ### 3. 带包体发布前先过内容自检
 
@@ -103,9 +107,14 @@ toy login
 
 `toy login` 会走浏览器 OAuth（会自动开浏览器，`--no-open` 可关）。登录后重试**原命令一次**。仍失败则停下报告用户，不要循环。详见 `references/error-codes.md`。
 
-### 5. 破坏性本地操作要确认
+### 5. 破坏性和高风险写操作要确认
 
-`history clear` 会删除**本机全部**发布记录（仅本地流水，不影响线上 Toy）。它带 `--yes` 跳过确认。AI 要执行时必须先 AskUserQuestion 确认，再加 `--yes`。其余只读命令（`mylist`/`stats`/`whoami`/`history` 查看）直接跑。
+CLI 自己不一定会问，确认是你的事。下面两类执行前必须先 AskUserQuestion，摆出操作对象和影响范围，拿到明确答复再跑：
+
+- `history clear`：删除**本机全部**发布记录（仅本地流水，不影响线上 Toy）。它带 `--yes` 跳过确认，确认后再加。
+- `--help-json` 里带 `annotations.risk` 的命令。这类改的是线上数据，往往还波及其他作者或玩家，比如共享存档的授权、撤销和删除（工作流 F）。需要跳过 CLI 自身确认时，用哪个参数以 `--help-json` 为准。
+
+其余只读命令（`mylist`/`stats`/`whoami`/`history` 查看等）直接跑。
 
 ### 6. 视频绑定是即时生效，不走预览/审核
 
@@ -148,6 +157,14 @@ toy notify --new --json
 - **`--new` 会推进本机的「已提醒」进度**，所以同一条不会提醒两次。想看而不推进用 `--peek`，想看全部用不带 `--new` 的 `toy notify`。
 - **这个命令不会清未读**。作者在网页端看到的未读角标只有他真的打开通知页才会清，你查多少次都不动它。所以别跟用户说「我已经帮你标记已读了」。
 - 用户主动问「我有什么通知」时，跑不带 `--new` 的 `toy notify --json`（列最近的，不动提醒进度），这是查询不是提醒。
+
+### 8. Deploy Token 是凭证，只交给用户一次
+
+Deploy Token 让 CI 不登录就能操作它绑定的 Toy，泄露就等于交出这个 Toy 的更新权限。
+
+- 创建成功后把完整 token 原样给用户**一次**，提醒立刻存进 CI 的密钥配置（如 GitHub Actions 的 repository secret）。平台之后不再完整展示，丢了只能撤销重建。
+- 不要把 token 写进仓库文件、CI 配置明文、commit、日志或记忆，之后的回复也不再复述。帮用户写 CI 配置时，token 一律从密钥配置读取。
+- 撤销立即生效，用到它的 CI 会马上失败。撤销前先确认是哪一个（名称、绑定的 Toy），用户没点名的不动。
 
 ## 典型工作流
 
@@ -199,12 +216,37 @@ toy notify --new --json
 
 脚本/JSON 务必显式传 Toy id（不传会进交互选择，AI 环境会失败）；各命令收 id 的入口形态不同，以 `--help-json` 为准。
 
+### F. 管理共享存档
+
+共享存档是一份可以授权给多个作者的玩家数据：被授权作者的 Toy 和用户自己的 Toy 读写同一份。动手前先读 `shared-storage --help-json` 里各命令的 `long`（节流、授权上限、删除口径都在里面）。
+
+1. **查现状**：列出用户创建的和授权给用户的存档，需要时看单份存档的详情和已授权作者。只读，直接跑。
+2. **创建**：名字按用户给的。被拒并提示频率过高时如实转告，稍后再试，别循环重试。
+3. **授权给其他作者**：授权对象只用用户明确给出的 uid，不按昵称去猜。按铁律 5 先确认：哪份存档、授给谁、对方的 Toy 将能读写这份玩家数据。批量授权可能部分失败，把失败的 uid 和原因逐条告诉用户，别笼统说成功。
+4. **撤销授权 / 删除存档**：按铁律 5 确认后执行。确认时说清影响：撤销后对方的 Toy 读不到这份数据；删除会让所有被授权作者作品里的玩家存档一起失效，而且不可恢复。
+5. 用户想查看或修改存档里的**玩家数据**时，说明 CLI 管不了：玩家数据只能在作品里通过 Toy SDK 读写，调用节奏见 `references/content-checklist.md` §7。
+
+### G. 为 CI/CD 配部署凭证（Deploy Token）
+
+用户想在 GitHub Actions 等 CI 里自动更新 Toy、不想每次扫码登录时走这条。
+
+1. **定 Toy**：一个凭证只绑一个已经存在的 Toy。用户没指明就跑 `mylist` 让用户确认；还没发布过就先走工作流 A 首发。
+2. **讲清边界**：把 `token --help-json` 说明里的权限范围、有效期、数量上限和频控转述给用户，别凭记忆报数。顺带说明：CI 里的更新没人看预览，会直接提交审核。
+3. **创建**：按铁律 8 交付 token。
+4. **写 CI 配置**（用户要求时）：命令写法照说明里的示例，token 从 CI 密钥配置读取。
+5. **查看 / 撤销**：列表里拿不回 token 本身，只能用来识别是哪一个。撤销按铁律 8 确认。
+
+### H. 浏览 Toy 广场
+
+本周必玩（含往期）、按分类浏览公开 Toy、哔哩哔哩Toy官号的最新视频都在 `plaza` 下，全是只读，直接跑。分类取值先查分类字典，别凭记忆填。说明里写着顺序没有排名含义的列表，别说成第几名。
+
 ## 错误处理优先级
 
 1. 登录态失效（「登录态已失效」/ 会话失效 code）→ `toy login`，重试一次，不循环。
-2. 业务错误（envelope `code != 0` 的 message）→ 直接把 message 给用户，不要二次解释。
-3. 非交互环境报「需要加 --yes」类提示 → 说明这是预览/提交闸门，按铁律 2 走预览-确认流程，不要无脑加 `--yes` 绕过。
-4. flag/参数错误（cobra 报 `unknown flag` / `accepts N arg(s)`）→ 重新跑 `--help-json` 对齐参数形态。
+2. 账号没有 Toy 权限（message 提到权限、资格或白名单）→ 先核对登录的是不是用户想用的账号，再给申请入口，开通前不重试，见 `references/error-codes.md`。
+3. 业务错误（envelope `code != 0` 的 message）→ 直接把 message 给用户，不要二次解释。
+4. 非交互环境报「需要加 --yes」类提示 → 说明这是预览/提交闸门，按铁律 2 走预览-确认流程，不要无脑加 `--yes` 绕过。
+5. flag/参数错误（cobra 报 `unknown flag` / `accepts N arg(s)`）→ 重新跑 `--help-json` 对齐参数形态。
 
 ## 不要做的事
 
@@ -222,3 +264,5 @@ toy notify --new --json
 - 不要说「已帮你标记已读」——`toy notify` 不清未读，网页端的角标不受它影响。
 - 不要对 `history clear` 这类破坏性命令未经确认就加 `--yes`。
 - 不要为绑定视频擅自解绑用户其他 Toy 上的绑定。
+- 不要按昵称猜 uid 去授权共享存档；授权、撤销、删除都要先按铁律 5 确认。
+- 不要把 Deploy Token 写进任何文件、日志或之后的回复；也不要撤销用户没点名的凭证（铁律 8）。
