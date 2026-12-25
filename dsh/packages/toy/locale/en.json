@@ -1,6 +1,7 @@
 {
   "meta": {
-    "title": "bilibili Toy",
-    "description": "Publish, update, preview and inspect Bilibili Toy pages through the toy CLI, with a preview-to-submit confirmation gate."
+    "title": "bilibili Toy Creator",
+    "description": "An agent-first workbench and model tools for Bilibili Toy creators: generate or publish from chat, run local prechecks, preview, explicitly confirm submission, and inspect Toys, stats, notifications and history through the official toy CLI. Requires toy CLI >= v0.8.1 and network access; local packages are uploaded to Bilibili Toy through the CLI, and CLI-managed credentials never enter the model context. The plugin is free; model-service and Toy-platform charges or quotas follow their respective providers.",
+    "detail": "docs/DETAIL.en.md"
   }
 }

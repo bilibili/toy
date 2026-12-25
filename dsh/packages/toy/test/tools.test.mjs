@@ -20,6 +20,7 @@ const TOOL_NAMES = [
   'toy_run',
   'toy_stats',
   'toy_submit',
+  'toy_workspace',
 ]
 
 const cleanup = []

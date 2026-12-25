@@ -51,6 +51,10 @@ JSON 字段语义：
 
 用户不同意、已是最新版本，或检查失败（dev 构建、未配置分发地址、离线）都属正常，直接照现有能力回复用户"当前版本不支持"，别卡住或反复重试。
 
+## 在 DSH 里先找当前工作区
+
+如果用户说「发布这个项目」但没给路径，且当前有 `toy_workspace` 工具：先调用它（默认扫描当前会话 cwd），从返回的 `candidates` 里选择明确的目录 / `.zip`，跟用户确认后再调用 `toy_publish`。不要自己猜工作区外的路径，也不要把候选列表当作已经指定的包。
+
 ## 铁律
 
 按以下顺序优先级执行：
@@ -69,6 +73,15 @@ AI 的正确姿势：
 2. 把 `preview_url` 原样给用户，让用户在浏览器里检查。
 3. **主动发起一次显式确认**（AskUserQuestion 或等价的明确询问），别只被动说「看完告诉我」。把「即将提交审核」+ 改动摘要（目标 Toy 的 `id`/`title`/`slug`、这次改了什么、slug 保持不变）一起摆出来，请用户明确回「提交 / 不提交」。**只有拿到明确肯定答复，才用同样的参数重跑并加 `--yes`。** 用户没回、回得含糊（如「嗯」「好」不指向提交动作）或说要再改，都不加 `--yes`。
 4. 提交成功后 `--json` 会返回 `{id, status, preview_url}`，把 `id`/`status` 给用户。
+
+对话内确认卡（DSH Web/桌面可用时）：
+
+- 当 `toy_publish` 已经返回 `pending_id`，你可以在**最终回答末尾**附一个顶层 `action-card` 代码块，让用户直接点「提交审核」。代码块之前先用一两句话说明变化和预览，不要声称已经提交。
+- 只写一个代码块，`action` 固定为 `bilibili_toy_submit`，`details` 从工具结果原样取：
+  ```action-card
+  {"action":"bilibili_toy_submit","title":"提交 Toy 审核","brief":"确认后提交这次 Toy 发布/更新。","details":{"pendingId":"<pending_id>","title":"<作品标题>","summary":"<toy_publish 的 summary>","previewUrl":"<preview_url>","action":"create"}}
+  ```
+- 用户点击卡片上的「提交审核」才会调用提交；点击前不要调用 `toy_submit`。如果用户要求改动、没有 `pending_id`，或当前环境没有显示卡片，就继续使用 `toy_submit` 的确认问题。
 
 铁律细节：
 

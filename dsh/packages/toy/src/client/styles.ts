@@ -498,6 +498,45 @@ const CSS = `
   .toy-topbar-sub { display: none; }
   .toy-chart-y { min-width: 28px; }
 }
+/* Mobile web island: DSH Go Web mode and narrow phone viewports. */
+@media (max-width: 640px) {
+  .toy-root { padding: 14px 12px 32px; }
+  .toy-shell { gap: 14px; }
+  .toy-topbar { gap: 8px; }
+  .toy-topbar-actions { width: 100%; margin-left: 0; gap: 6px; }
+  .toy-topbar-actions .toy-btn { flex: 1 1 auto; justify-content: center; }
+  .toy-account-chip { max-width: 100%; }
+  .toy-tabbar { gap: 8px; }
+  .toy-tabbar > .toy-caption { display: none; }
+  .toy-tabs { flex-wrap: wrap; overflow: visible; max-width: 100%; }
+  .toy-tab { flex: 0 0 auto; }
+  .toy-hero { padding: 20px 16px; }
+  .toy-hero-title { font-size: 28px; }
+  .toy-hero-actions { flex-direction: column; align-items: stretch; }
+  .toy-hero-actions .toy-btn { width: 100%; justify-content: center; }
+  .toy-dash-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .toy-wall-grid, .toy-video-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .toy-wall-action span { display: none; }
+  .toy-wall-action { padding: 3px; }
+  .toy-wall-info { padding: 4px 6px; }
+  .toy-wall-app { gap: 4px; }
+  .toy-wall-app-icon { width: 18px; height: 18px; }
+  .toy-wall-app-name { font-size: 11px; }
+  .toy-square-card { flex-basis: 78%; }
+  .toy-weekly-scroller { gap: 10px; }
+  .toy-consumer-hero { padding: 20px 16px; }
+  .toy-consumer-permission { flex-direction: column; align-items: flex-start; }
+  .toy-consumer-permission-actions { width: 100%; }
+  .toy-consumer-permission-actions .toy-btn { flex: 1 1 auto; justify-content: center; }
+  .toy-consumer-section { padding: 14px; }
+  .toy-consumer-head { flex-direction: column; }
+  .toy-consumer-actions { width: 100%; }
+  .toy-toast { left: 12px; right: 12px; bottom: 18px; max-width: none; }
+  .toy-skill-row { gap: 6px; }
+  .toy-skill-actions .toy-btn { flex: 1 1 auto; justify-content: center; }
+  .toy-info-grid { grid-template-columns: 1fr; }
+}
+
 `
 
 let styleUsers = 0
