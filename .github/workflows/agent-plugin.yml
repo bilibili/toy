@@ -1,0 +1,118 @@
+name: agent-plugin
+
+# Validate the Agent Plugins 1.0.0 manifests/tree and the MCP server on every
+# change; a tag push runs the same checks and publishes the release archive.
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'plugin.json'
+      - 'mcp.json'
+      - 'mcp/**'
+      - 'skills/toy/**'
+      - 'LICENSE'
+      - 'scripts/build-agent-plugin.mjs'
+      - 'dsh/packages/toy-core/**'
+      - 'dsh/packages/toy-mcp/**'
+      - 'dsh/pnpm-lock.yaml'
+      - '.github/workflows/agent-plugin.yml'
+    tags:
+      - 'agent-plugin-v*'
+  pull_request:
+    paths:
+      - 'plugin.json'
+      - 'mcp.json'
+      - 'mcp/**'
+      - 'skills/toy/**'
+      - 'LICENSE'
+      - 'scripts/build-agent-plugin.mjs'
+      - 'dsh/packages/toy-core/**'
+      - 'dsh/packages/toy-mcp/**'
+      - 'dsh/pnpm-lock.yaml'
+      - '.github/workflows/agent-plugin.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: agent-plugin-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  check:
+    name: Validate, build and test the plugin
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.30.3
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: dsh/pnpm-lock.yaml
+      - name: Install workspace
+        run: pnpm --dir dsh install --frozen-lockfile
+      - name: Validate the plugin manifests and fixed paths
+        run: node scripts/build-agent-plugin.mjs --check
+      - name: Build the bundled MCP server
+        run: pnpm --dir dsh --filter @bilibili/toy-mcp build
+      - name: Test core and MCP adapters
+        run: |
+          pnpm --dir dsh --filter @bilibili/toy-core test
+          pnpm --dir dsh --filter @bilibili/toy-mcp test
+      - name: Assemble the release directory
+        run: node scripts/build-agent-plugin.mjs --out release/bilibili-toy
+
+  release:
+    name: Publish the Agent Plugins archive
+    if: startsWith(github.ref, 'refs/tags/agent-plugin-v')
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.30.3
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: dsh/pnpm-lock.yaml
+      - name: Check the tag matches plugin.json version
+        run: |
+          node -e '
+            const version = require("./plugin.json").version;
+            const tag = process.env.GITHUB_REF_NAME.replace(/^agent-plugin-v/, "");
+            if (version !== tag) {
+              console.error(`tag ${process.env.GITHUB_REF_NAME} does not match plugin.json version ${version}`);
+              process.exit(1);
+            }
+          '
+      - name: Build the plugin archive
+        run: |
+          pnpm --dir dsh install --frozen-lockfile
+          pnpm --dir dsh --filter @bilibili/toy-mcp build
+          node scripts/build-agent-plugin.mjs --out release/bilibili-toy
+          version="${GITHUB_REF_NAME#agent-plugin-v}"
+          tar -C release -czf "release/bilibili-toy-agent-plugin-${version}.tar.gz" bilibili-toy
+          cp "release/bilibili-toy-agent-plugin-${version}.tar.gz" release/bilibili-toy-agent-plugin.tar.gz
+          cd release && sha256sum ./*.tar.gz > SHA256SUMS
+      - name: Create or update the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" release/*.tar.gz release/SHA256SUMS --clobber --repo "$GITHUB_REPOSITORY"
+          else
+            gh release create "$GITHUB_REF_NAME" \
+              --repo "$GITHUB_REPOSITORY" \
+              --title "bilibili-toy agent plugin ${GITHUB_REF_NAME#agent-plugin-v}" \
+              --generate-notes \
+              release/*.tar.gz release/SHA256SUMS
+          fi

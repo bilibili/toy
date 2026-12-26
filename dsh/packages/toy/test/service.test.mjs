@@ -689,7 +689,9 @@ process.stdout.write(JSON.stringify({
     delete process.env.DSH_TEST_SECRET
     delete process.env.MY_API_TOKEN
   }
-  assert.equal((await stat(probe)).mode & 0o111, 0o111)
+  if (process.platform !== 'win32') {
+    assert.equal((await stat(probe)).mode & 0o111, 0o111)
+  }
 })
 
 test('a missing CLI is reported as binary-missing with an install hint everywhere', async () => {

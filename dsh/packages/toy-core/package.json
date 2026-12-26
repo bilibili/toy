@@ -1,0 +1,26 @@
+{
+  "name": "@bilibili/toy-core",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Harness-neutral core for the Toy skill: CLI process boundary, precheck, pending intents, publish/submit safety gates and shared model-tool contract.",
+  "type": "module",
+  "main": "./src/index.js",
+  "exports": {
+    ".": "./src/index.js",
+    "./argv": "./src/argv.js",
+    "./cli": "./src/cli.js",
+    "./images": "./src/images.js",
+    "./pending": "./src/pending.js",
+    "./precheck": "./src/precheck.js",
+    "./service": "./src/service.js",
+    "./tools": "./src/tools.js",
+    "./types": {
+      "types": "./src/types.ts"
+    },
+    "./zip": "./src/zip.js"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.mjs"
+  },
+  "license": "MIT"
+}

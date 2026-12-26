@@ -29,6 +29,9 @@ importers:
         specifier: ^4.4.3
         version: 4.6.7
     devDependencies:
+      '@bilibili/toy-core':
+        specifier: workspace:*
+        version: link:../toy-core
       '@deepseek-ai/cordis':
         specifier: 4.0.5
         version: 4.0.5
@@ -56,6 +59,18 @@ importers:
       typescript:
         specifier: ^6.0.3
         version: 6.0.3
+
+  packages/toy-core: {}
+
+  packages/toy-mcp:
+    dependencies:
+      '@bilibili/toy-core':
+        specifier: workspace:*
+        version: link:../toy-core
+    devDependencies:
+      tsdown:
+        specifier: ^0.22.2
+        version: 0.22.14(typescript@6.0.3)
 
 packages:
 

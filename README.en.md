@@ -1,8 +1,8 @@
-# bilibili Toy — agent skills + DSH plugin
+# bilibili Toy — agent skills + DSH plugin + MCP server
 
 English · [简体中文](README.md)
 
-Two ways to drive the Bilibili **Toy** creator platform from an agent:
+Three ways to drive the Bilibili **Toy** creator platform from an agent:
 
 - **Agent skills** — [`skills/toy`](skills/toy/SKILL.md), packaged in the
   [Agent Skills Specification](https://github.com/agentskills/agentskills). Install it into
@@ -10,10 +10,14 @@ Two ways to drive the Bilibili **Toy** creator platform from an agent:
   command.
 - **DSH plugin** — [`dsh/`](dsh/), a [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness)
   bundle with a full Web UI and `toy_*` model tools for the same CLI.
+- **MCP server & Agent Plugins bundle** — [`dsh/packages/toy-mcp`](dsh/packages/toy-mcp/README.md)
+  is a stdio MCP server built on the shared core; the root [`plugin.json`](plugin.json) +
+  [`mcp.json`](mcp.json) package that MCP server together with the Skill as an
+  Agent Plugins 1.0.0 plugin.
 
-Both paths wrap the official [`toy`](https://github.com/bilibili/toy) CLI; the
-skill is documentation, while the plugin's safety rules (preview → confirmation
-→ submit) are enforced in code.
+All three wrap the official [`toy`](https://github.com/bilibili/toy) CLI; the
+skill is documentation, while the DSH plugin and MCP server share one core and
+enforce the safety rules (preview → confirmation → submit) in code.
 
 ## Skills
 
@@ -99,9 +103,53 @@ content hash and update time and can run the same update after a confirmation.
 Full details — tabs, configuration, the security model and known limitations —
 are in [`dsh/packages/toy/README.md`](dsh/packages/toy/README.md).
 
+## MCP server and Agent Plugins
+
+DSH and MCP share the harness-neutral core in
+[`dsh/packages/toy-core`](dsh/packages/toy-core): CLI boundary, precheck,
+package/poster/icon fingerprints, pending store, publish/submit/history-clear
+gates and the `toy_*` tool contract. The DSH package keeps its Cordis entry,
+Typert Remote, Web UI and tool cards; [`dsh/packages/toy-mcp`](dsh/packages/toy-mcp/README.md)
+is a standalone stdio MCP server exposing the same eight `toy_*` tools and
+result shapes.
+
+- **Confirmation** — uses MCP `elicitation/create` when available; otherwise
+  opens a one-shot loopback-only (`127.0.0.1`) browser confirmation page with
+  validated `Host`/`Origin`/`Sec-Fetch-Site`, host-side pending data and a nonce
+  that never appears in tool output or logs. If neither channel is usable it
+  fails closed and never submits.
+- **Login** — `toy_account action=login` returns the authorization URL
+  immediately; poll `toy_account action=status` afterwards.
+- **Agent Plugins 1.0.0** — the root [`plugin.json`](plugin.json) +
+  [`mcp.json`](mcp.json) package `skills/toy` and the bundled `mcp/server.js`
+  at the fixed locations; `npx skills add bilibili/toy` still works unchanged.
+  CI builds a clean directory archive on `agent-plugin-v*` tags
+  (`bilibili-toy-agent-plugin-<version>.tar.gz`, stable alias
+  `bilibili-toy-agent-plugin.tar.gz`) and never commits generated output.
+- **Requirements** — Node.js 22+ and an installed, logged-in `toy` CLI on the
+  host; see the [toy-mcp README](dsh/packages/toy-mcp/README.md) for
+  environment configuration.
+- **No Web UI** — Agent Plugins v1 has no UI component; other harnesses get
+  the Skill and MCP tools. DSH continues to use its native plugin, whose
+  tarball still does not bundle the skill.
+
+```sh
+# Validate the root Agent Plugins manifests and fixed paths
+node scripts/build-agent-plugin.mjs --check
+
+# Build the single-file MCP server used by the Agent Plugins archive
+pnpm --dir dsh --filter @bilibili/toy-mcp build
+```
+
 ## Layout
 
 ```
+plugin.json               # Agent Plugins 1.0.0 manifest (skill + MCP)
+mcp.json                  # Agent Plugins MCP config (stdio, node ${PLUGIN_ROOT}/mcp/server.js)
+mcp/
+  server.js               # local-checkout launcher; the release archive replaces it with the bundled server
+scripts/
+  build-agent-plugin.mjs  # Agent Plugins validation and release directory assembly
 skills/
   toy/
     SKILL.md              # skill definition (YAML frontmatter: name, description)
@@ -114,9 +162,11 @@ skills/
 tests/                    # stdlib unittest regressions for toy_doctor.py (not shipped with the skill)
 dsh/
   package.json            # private pnpm workspace (build/test toolchain)
-  packages/toy/           # @bilibili/dsh-toy bundle: host, Web UI, tests
+  packages/toy-core/      # @bilibili/toy-core: harness-neutral core + shared tool contract
+  packages/toy/           # @bilibili/dsh-toy: DSH adapter (host, Web UI, tests)
+  packages/toy-mcp/       # @bilibili/toy-mcp: stdio MCP adapter and single-file build
   packages/dsh-typert-protocol/  # vendored Typert protocol the build targets
-.github/workflows/        # CI: build/test, and tag-driven release tarballs
+.github/workflows/        # CI: DSH plugin / Agent Plugins builds, tests and releases
 ```
 
 ## Development
@@ -126,12 +176,14 @@ separators, checking the entry HTML and its resources as package-relative paths.
 
 ```sh
 pnpm --dir dsh install    # build/test toolchain
-pnpm --dir dsh check      # build + node:test suite (fake toy binary)
+pnpm --dir dsh check      # build + all workspace node:test suites (fake toy binary)
+node scripts/build-agent-plugin.mjs --check   # validate root Agent Plugins manifests/fixed paths
 python3 -m unittest discover -s tests -p 'test_*.py' -v   # toy_doctor.py regressions (stdlib, offline)
 ```
 
 Agents and contributors: the working rules, verification playbooks and release
-checklist are in [`AGENTS.md`](AGENTS.md).
+checklist are in [`AGENTS.md`](AGENTS.md); MCP/Agent Plugins details are in
+[`dsh/packages/toy-mcp/README.md`](dsh/packages/toy-mcp/README.md).
 
 ## License
 
