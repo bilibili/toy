@@ -19,6 +19,9 @@ import zipfile
 from pathlib import Path
 
 DOCTOR = Path(__file__).resolve().parents[1] / "skills" / "toy" / "scripts" / "toy_doctor.py"
+FINGERPRINTS = json.loads(
+    (Path(__file__).parent / "fixtures" / "content-fingerprints.json").read_text(encoding="utf-8")
+)
 
 # 8-byte signature + IHDR header (16x16): enough for the doctor's image sniffing.
 PNG = bytes(
@@ -207,6 +210,31 @@ class StillBlocked(DoctorCase):
         self.assertTrue(self.errors(report))
 
 
+class ReferencePrivacy(DoctorCase):
+    def test_diagnostics_omit_url_queries_and_fragments(self) -> None:
+        target = self.package({
+            "index.html": page(
+                head='<base href="/assets/?key=PRIVATE_BASE">',
+                body=(
+                    '<img src="missing.png?sig=PRIVATE_IMAGE&amp;v=1#PRIVATE_ANCHOR">'
+                    '<script src="/app.js#PRIVATE_SCRIPT"></script>'
+                    '<a href="../other.htm?key=PRIVATE_LINK">link</a>'
+                    '<img src="escaped.png%3Fsig=PRIVATE_ENCODED">'
+                ),
+            ),
+            "style.css": "body { background: url(tile.png?key=PRIVATE_CSS) }",
+        })
+        code, report = self.doctor(target)
+        self.assertEqual(code, 1)
+        self.assertFalse(report["ok"])
+        errors = "\n".join(self.errors(report))
+        for path in ("/assets/", "missing.png", "/app.js", "escaped.png", "tile.png"):
+            self.assertIn(path, errors)
+        self.assertTrue(any(f["severity"] == "WARN" and "../other.htm" in f["message"]
+                            for f in report["findings"]))
+        self.assertNotIn("PRIVATE_", json.dumps(report))
+
+
 class NormalizedZipMembers(DoctorCase):
     def zip_package(self, entries: list[tuple[str, str]]) -> Path:
         archive = self.root / "toy.zip"
@@ -256,6 +284,130 @@ class NormalizedZipMembers(DoctorCase):
             ("./index.html", page(body='<script src="missing.js"></script>')),
         ])
         self.assert_passes(archive)
+
+    def test_small_alias_does_not_hide_an_oversized_entry(self) -> None:
+        archive = self.zip_package([
+            ("index.html", page(body="a" * (1024 * 1024))),
+            ("./index.html", page()),
+        ])
+        self.assert_blocks(archive, "over the 1 MB limit")
+
+
+class CacheReuseWarnings(DoctorCase):
+    def assert_passes_without_findings(self, target: Path) -> None:
+        code, report = self.doctor(target)
+        self.assertEqual(code, 0, report)
+        self.assertEqual(report, {"ok": True, "findings": []})
+
+    def cache_warning(self, target: Path) -> str:
+        code, report = self.doctor(target)
+        self.assertEqual(code, 0, report)
+        self.assertTrue(report["ok"], report)
+        self.assertEqual(len(report["findings"]), 1, report)
+        finding = report["findings"][0]
+        self.assertEqual(finding["severity"], "WARN")
+        self.assertIn("内容指纹", finding["message"])
+        return finding["message"]
+
+    def test_one_hashed_asset_does_not_hide_unfingerprinted_assets(self) -> None:
+        message = self.cache_warning(self.package({
+            "index.html": page(
+                head='<script src="assets/index-Ct-l33m_.js"></script><script src="game.js"></script>'
+            ),
+            "assets/index-Ct-l33m_.js": "console.log(1)",
+            "game.js": "console.log(2)",
+        }))
+        self.assertIn("1 个非 HTML 资源", message)
+        self.assertIn("game.js", message)
+        self.assertNotIn("index-Ct-l33m_", message)
+        self.assertIn("本地", message)
+
+    def test_query_version_is_not_content_hash(self) -> None:
+        message = self.cache_warning(self.package({
+            "index.html": page(body='<script src="game.js?v=20261228"></script>'),
+            "game.js": "console.log(1)",
+        }))
+        self.assertIn("game.js", message)
+        self.assertIn("?v=", message)
+
+    def test_large_image_without_scripts_still_warns(self) -> None:
+        message = self.cache_warning(self.package({
+            "index.html": page(body='<img src="hero.png">'),
+            "hero.png": PNG + b"0" * (1024 * 1024),
+        }))
+        self.assertIn("hero.png (1.0 MiB)", message)
+
+    def test_unfingerprinted_assets_warn_individually(self) -> None:
+        for i, name in enumerate(FINGERPRINTS["unfingerprinted"]):
+            with self.subTest(name=name):
+                target = self.package({"index.html": page(), name: "x"}, name=f"pkg-{i}")
+                self.assertIn(name, self.cache_warning(target))
+
+    def test_auxiliary_files_count_but_follow_regular_assets_in_zip(self) -> None:
+        archive = self.root / "toy.zip"
+        with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as zf:
+            zf.writestr("index.html", page(body='<a href="robots.txt">file</a>'))
+            zf.writestr("config.json", "{}")
+            for name in ("docs/ReadMe.MD", "LICENSE", "robots.txt", "build-info.json"):
+                zf.writestr(name, "data")
+        message = self.cache_warning(archive)
+        self.assertIn("5 个非 HTML 资源", message)
+        self.assertIn("合计 18 B", message)
+        self.assertIn("包括 config.json (2 B)", message)
+        self.assertIn("robots.txt", message)
+
+    def test_missing_auxiliary_reference_still_blocks(self) -> None:
+        missing = self.package({"index.html": page(body='<a href="robots.txt">file</a>')})
+        self.assert_blocks(missing, "robots.txt")
+
+    def test_large_source_maps_count_but_do_not_displace_scripts(self) -> None:
+        message = self.cache_warning(self.package({
+            "index.html": page(),
+            "game.js": "1",
+            **{f"chunk-{i}.js.map": b"x" * 1048576 for i in range(5)},
+        }))
+        self.assertIn("6 个非 HTML 资源", message)
+        self.assertIn("合计 5.0 MiB", message)
+        self.assertIn("包括 game.js (1 B)", message)
+        self.assertEqual(message.count(".js.map"), 4)
+        self.assertIn("另有 1 个", message)
+
+    def test_examples_fill_five_slots_and_deprioritize_minified_files(self) -> None:
+        message = self.cache_warning(self.package({
+            "index.html": page(),
+            "vendor.min.js": b" " * (2 * 1024 * 1024),
+            "intro.mp4": b"x" * (1024 * 1024),
+            "app.mjs": "1",
+            "hero.png": PNG,
+            "data-20261228.json": "{}",
+            "sound.ogg": b"abc",
+        }))
+        self.assertIn("6 个非 HTML 资源", message)
+        self.assertIn("3.0 MiB", message)
+        self.assertIn("另有 1 个", message)
+        self.assertNotIn("vendor.min.js", message)
+        names = ["intro.mp4", "app.mjs", "hero.png", "sound.ogg", "data-20261228.json"]
+        positions = [message.index(name) for name in names]
+        self.assertEqual(positions, sorted(positions))
+
+    def test_zip_aliases_count_the_canonical_resource_once(self) -> None:
+        archive = self.root / "toy.zip"
+        with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as zf:
+            zf.writestr("index.html", page())
+            zf.writestr("game.js", " " * 4096)
+            zf.writestr("./game.js", " " * 16384)
+        message = self.cache_warning(archive)
+        self.assertIn("1 个非 HTML 资源", message)
+        self.assertEqual(message.count("game.js"), 1)
+        self.assertIn("4.0 KiB", message)
+        self.assertNotIn("16.0 KiB", message)
+
+    def test_all_fingerprinted_assets_do_not_warn(self) -> None:
+        self.assert_passes_without_findings(self.package({
+            "index.html": page(),
+            "help.HTM": page(),
+            **{name: "x" for name in FINGERPRINTS["fingerprinted"]},
+        }))
 
 
 if __name__ == "__main__":

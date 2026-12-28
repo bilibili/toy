@@ -53,6 +53,12 @@ npx skills update
 - `references/error-codes.md` — CLI errors and how to react
 - `scripts/toy_doctor.py` — zero-dependency static preflight for a package
 
+The skill and DSH check each non-HTML filename for a content hash. A single
+warning counts files with no recognizable hash, including source maps and other
+auxiliary files. Those files appear last in the examples. The warning does
+not block uploads or predict cache hits.
+Resource diagnostics omit URL queries and fragments.
+
 A skill is a directory with a `SKILL.md` whose frontmatter carries a
 lowercase-hyphen `name` (matching the directory name) and a `description`; see
 the [format specification for Agent Skills](https://agentskills.io/specification).

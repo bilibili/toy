@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { mkdtemp, rm, stat, writeFile, mkdir } from 'node:fs/promises'
+import { mkdtemp, readFile, rm, stat, writeFile, mkdir } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { after, test } from 'node:test'
@@ -38,6 +38,8 @@ async function packageWith(files) {
 }
 
 const GOOD_INDEX = '<!doctype html><html><head><title>Toy</title></head><body>ok</body></html>'
+const fixtureUrl = new URL('../../../../tests/fixtures/content-fingerprints.json', import.meta.url)
+const fingerprints = JSON.parse(await readFile(fixtureUrl, 'utf8'))
 
 test('accepts a minimal valid package', async () => {
   const root = await packageWith({ 'index.html': GOOD_INDEX, 'app.js': 'console.log(1)' })
@@ -73,6 +75,28 @@ test('errors on a missing local resource but ignores anchors and remote URLs', a
   assert.match(messages, /missing\.js/)
   assert.doesNotMatch(messages, /#section/)
   assert.doesNotMatch(messages, /hdslb/)
+})
+
+test('keeps paths and severities but omits queries and fragments from resource diagnostics', async () => {
+  const root = await packageWith({
+    'index.html': [
+      '<html><head><title>Test</title><base href="/assets/?key=PRIVATE_BASE"></head><body>',
+      '<img src="missing.png?sig=PRIVATE_IMAGE&amp;v=1#PRIVATE_ANCHOR">',
+      '<script src="/app.js#PRIVATE_SCRIPT"></script>',
+      '<a href="../other.htm?key=PRIVATE_LINK">link</a>',
+      '<img src="escaped.png%3Fsig=PRIVATE_ENCODED">',
+      '</body></html>',
+    ].join(''),
+    'style.css': 'body { background: url(tile.png?key=PRIVATE_CSS) }',
+  })
+  const result = await precheck(root)
+  assert.equal(result.ok, false)
+  const messages = errors(result).map(finding => finding.message).join('\n')
+  for (const path of ['/assets/', 'missing.png', '/app.js', 'escaped.png', 'tile.png']) {
+    assert.ok(messages.includes(path), messages)
+  }
+  assert.ok(warnings(result).some(finding => finding.message.includes('../other.htm')))
+  assert.doesNotMatch(JSON.stringify(result), /PRIVATE_/)
 })
 
 test('flags root-relative CSS url() inside style blocks and attributes, not JS URLs', async () => {
@@ -178,6 +202,20 @@ test('inspects a ZIP package using decompressed sizes', async () => {
   assert.match(errors(result).map(finding => finding.message).join('\n'), /over the 1 MB limit/)
 })
 
+test('a ZIP alias cannot hide an error in the exact entry or inflate its size', async () => {
+  const file = join(await workspace(), 'toy.zip')
+  const broken = GOOD_INDEX.replace('ok', '<img src="missing.png">')
+  await writeFile(file, buildZip([
+    { name: './index.html', data: GOOD_INDEX },
+    { name: 'index.html', data: broken },
+    { name: './index.html', data: 'x'.repeat(1024 * 1024 + 1) },
+  ]))
+  const result = await precheck(file)
+  assert.equal(result.ok, false)
+  assert.equal(result.errors, 1)
+  assert.match(errors(result)[0].message, /missing\.png/)
+})
+
 test('treats a single HTML file as the package root index.html', async () => {
   const dir = await workspace()
   const file = join(dir, 'game.html')
@@ -202,6 +240,130 @@ test('warns on a framework source root and on assets without content hashes', as
   const messages = warnings(result).map(finding => finding.message).join('\n')
   assert.match(messages, /framework source root/)
   assert.match(messages, /content hash/)
+})
+
+async function cacheWarning(target) {
+  const result = await precheck(target)
+  assert.equal(result.ok, true, JSON.stringify(result.findings))
+  assert.equal(result.findings.length, 1)
+  assert.equal(result.findings[0].severity, 'WARN')
+  assert.match(result.findings[0].message, /content hash/)
+  return result.findings[0].message
+}
+
+test('one hashed asset does not hide unfingerprinted public/classic assets', async () => {
+  const root = await packageWith({
+    'index.html': GOOD_INDEX,
+    'assets/index-Ct-l33m_.js': '1',
+    'game.js': '2',
+    'assets/logo-a1b2c3.png': '3',
+  })
+  const message = await cacheWarning(root)
+  assert.match(message, /1 non-HTML resource/)
+  assert.match(message, /game\.js/)
+  assert.doesNotMatch(message, /index-Ct-l33m_|logo-a1b2c3/)
+  assert.match(message, /local/i)
+})
+
+test('a version query does not change the filename of a single classic script', async () => {
+  const root = await packageWith({
+    'index.html': GOOD_INDEX.replace('ok', '<script src="game.js?v=20261228"></script>'),
+    'game.js': '1',
+  })
+  const message = await cacheWarning(root)
+  assert.match(message, /game\.js/)
+  assert.match(message, /\?v=/)
+})
+
+test('warns about a large image even when there are no scripts or styles', async () => {
+  const root = await packageWith({
+    'index.html': GOOD_INDEX.replace('ok', '<img src="hero.png">'),
+    'hero.png': Buffer.alloc(1024 * 1024),
+  })
+  assert.match(await cacheWarning(root), /hero\.png \(1\.0 MiB\)/)
+})
+
+test('unfingerprinted assets each trigger a cache warning', async () => {
+  for (const name of fingerprints.unfingerprinted) {
+    const root = await packageWith({ 'index.html': GOOD_INDEX, [name]: 'x' })
+    assert.ok((await cacheWarning(root)).includes(name), name)
+  }
+})
+
+test('auxiliary files count but follow regular assets in ZIP examples', async () => {
+  const archive = buildZip([
+    { name: 'index.html', data: GOOD_INDEX.replace('ok', '<a href="robots.txt">file</a>') },
+    { name: 'config.json', data: '{}' },
+    ...['docs/ReadMe.MD', 'LICENSE', 'robots.txt', 'build-info.json'].map(name => ({ name, data: 'data' })),
+  ])
+  const file = join(await workspace(), 'toy.zip')
+  await writeFile(file, archive)
+  const message = await cacheWarning(file)
+  assert.match(message, /5 non-HTML resources \(18 B total\), including config\.json \(2 B\)/)
+  assert.match(message, /robots\.txt/)
+})
+
+test('a missing auxiliary file reference still blocks uploads', async () => {
+  const missing = await packageWith({ 'index.html': GOOD_INDEX.replace('ok', '<a href="robots.txt">file</a>') })
+  const broken = await precheck(missing)
+  assert.equal(broken.ok, false)
+  assert.match(errors(broken)[0].message, /robots\.txt/)
+})
+
+test('large source maps count but do not displace scripts in cache warning examples', async () => {
+  const root = await packageWith({
+    'index.html': GOOD_INDEX,
+    'game.js': '1',
+    ...Object.fromEntries(Array.from({ length: 5 }, (_, i) => [`chunk-${i}.js.map`, Buffer.alloc(1048576)])),
+  })
+  const message = await cacheWarning(root)
+  assert.match(message, /6 non-HTML resources \(5\.0 MiB total\), including game\.js \(1 B\)/)
+  assert.equal(message.match(/\.js\.map/g)?.length, 4)
+  assert.match(message, /and 1 more/)
+})
+
+test('summarizes sizes, fills five slots and puts minified files last', async () => {
+  const root = await packageWith({
+    'index.html': GOOD_INDEX,
+    'vendor.min.js': ' '.repeat(2 * 1024 * 1024),
+    'intro.mp4': Buffer.alloc(1024 * 1024),
+    'app.mjs': '1',
+    'hero.png': Buffer.alloc(24),
+    'data-20261228.json': '{}',
+    'sound.ogg': 'abc',
+  })
+  const message = await cacheWarning(root)
+  assert.match(message, /6 non-HTML resources/)
+  assert.match(message, /3\.0 MiB/)
+  assert.match(message, /1 more/)
+  assert.doesNotMatch(message, /vendor\.min\.js/)
+  assert.match(message, /intro\.mp4.*app\.mjs.*hero\.png.*sound\.ogg.*data-20261228\.json/)
+})
+
+test('counts a ZIP resource once using the exact member over an alias', async () => {
+  const archive = buildZip([
+    { name: 'index.html', data: GOOD_INDEX },
+    { name: 'game.js', data: ' '.repeat(4096) },
+    { name: './game.js', data: ' '.repeat(16384) },
+  ])
+  const file = join(await workspace(), 'toy.zip')
+  await writeFile(file, archive)
+  const message = await cacheWarning(file)
+  assert.match(message, /1 non-HTML resource/)
+  assert.equal(message.match(/game\.js/g)?.length, 1)
+  assert.match(message, /4\.0 KiB/)
+  assert.doesNotMatch(message, /16\.0 KiB/)
+})
+
+test('accepts mixed-case build hashes and hex fingerprints with or without a prefix', async () => {
+  const root = await packageWith({
+    'index.html': GOOD_INDEX,
+    'help.HTM': GOOD_INDEX,
+    ...Object.fromEntries(fingerprints.fingerprinted.map(name => [name, 'x'])),
+  })
+  const result = await precheck(root)
+  assert.equal(result.ok, true)
+  assert.deepEqual(result.findings, [])
 })
 
 test('warns about polling cloud-storage calls without blocking', async () => {

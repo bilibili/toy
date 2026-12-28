@@ -140,8 +140,6 @@ async function loadPackage(target) {
 /** @param {string} target */
 async function loadZip(target) {
   const archive = await readFile(target)
-  /** @type {{ name: string, size: number }[]} */
-  const files = []
   let entries
   let traversal = 0
   try {
@@ -159,14 +157,14 @@ async function loadZip(target) {
   const byName = new Map()
   for (const entry of entries) {
     if (entry.directory || isExcluded(entry.name)) continue
-    files.push({ name: entry.name, size: entry.size, text: false })
-    byName.set(entry.name, entry)
+    // Match toy_doctor.py: an exact path wins over aliases, then the last
+    // duplicate wins. Read and measure the same member, once per path.
+    const previous = byName.get(entry.name)
+    if (previous?.rawName !== entry.name || entry.rawName === entry.name) byName.set(entry.name, entry)
   }
-  const read = async name => {
-    const entry = byName.get(name)
-    if (entry === undefined) throw new Error(`ZIP member not found: ${name}`)
-    return readZipEntry(archive, entries, name)
-  }
+  const members = [...byName.values()]
+  const files = members.map(entry => ({ name: entry.name, size: entry.size, text: false }))
+  const read = async name => readZipEntry(archive, members, name)
   return {
     kind: 'zip',
     files,
@@ -332,6 +330,11 @@ function cleanRef(url) {
   }
 }
 
+/** Hide queries and fragments in diagnostics only, leaving lookups intact. @param {string} ref */
+function displayRef(ref) {
+  return ref.split(/[?#]|%3[fF]|%23|&(?:quest|num);/, 1)[0]
+}
+
 /**
  * @param {string} fromFile
  * @param {string} url
@@ -355,7 +358,7 @@ function checkLocalRef(report, pkg, fromFile, url, baseDir = '') {
   if (isIgnoredUrl(decoded)) return
   if (decoded.length > MAX_REF_LEN) return
   if (decoded.startsWith('/')) {
-    report.error(fromFile, `root-relative local resource is unsafe under /toy/<slug>/: ${decoded}`)
+    report.error(fromFile, `root-relative local resource is unsafe under /toy/<slug>/: ${displayRef(decoded)}`)
     return
   }
   const cleaned = cleanRef(decoded)
@@ -366,12 +369,12 @@ function checkLocalRef(report, pkg, fromFile, url, baseDir = '') {
     ? resolveRef(fromFile, decoded)
     : posix.normalize(posix.join(baseDir, cleanRef(decoded)))
   if (target.startsWith('../')) {
-    report.warn(fromFile, `resource points outside the package root: ${decoded}`)
+    report.warn(fromFile, `resource points outside the package root: ${displayRef(decoded)}`)
     return
   }
   if (target === '' || target === '.') return
   if (!pkg.has(target)) {
-    report.error(fromFile, `referenced local resource not found: ${decoded} -> ${target}`)
+    report.error(fromFile, `referenced local resource not found: ${displayRef(decoded)} -> ${displayRef(target)}`)
   }
 }
 
@@ -630,7 +633,7 @@ export async function precheck(target, options = {}) {
 
   for (const file of selectFiles(pkg.files, /\.html?$/i)) {
     if (file.name !== entry && file.size >= LARGE_DOC_BYTES) {
-      report.warn(file.name, `HTML document is ${(file.size / 1048576).toFixed(1)} MB; a document this size is downloaded in full on every visit`)
+      report.warn(file.name, `HTML document is ${(file.size / 1048576).toFixed(1)} MB. Large inline payloads can slow loading. Separate assets can be cached independently.`)
     }
     if (file.size > MAX_DOCUMENT_BYTES) {
       report.warn(file.name, 'document is too large for the local content check; inspect it manually')
@@ -701,18 +704,67 @@ async function checkPackageImages(report, pkg) {
   }
 }
 
+/** @param {PackageFile} file */
+function needsCacheWarning(file) {
+  if (/\.html?$/i.test(file.name)) return false
+  const { name, ext } = posix.parse(file.name)
+  // In app.a1b2c3.js.map the hash precedes both extensions.
+  const stem = ext.toLowerCase() === '.map' ? name.replace(/\.(?:[cm]?js|css)$/i, '') : name
+  return !looksFingerprinted(stem)
+}
+
+/** Mirror the local filename heuristic in toy_doctor.py. @param {string} stem */
+function looksFingerprinted(stem) {
+  stem = stem.replace(/\.min$/i, '')
+  // Hex digests may stand alone. Exclude purely numeric dates and counters.
+  const hex = /(?:^|[._-])([a-fA-F0-9]{6,64})$/.exec(stem)?.[1]
+  if (hex && /[a-fA-F]/.test(hex)) return true
+  // Common eight-character build hashes can include - and _ or only letters.
+  const token = /[._-]([a-zA-Z0-9_-]{8})$/.exec(stem)?.[1]
+  return Boolean(token && /[A-Z]/.test(token) && /[a-z0-9]/.test(token))
+}
+
+/** @param {number} size */
+function assetSize(size) {
+  if (size < 1024) return `${size} B`
+  if (size < 1048576) return `${(size / 1024).toFixed(1)} KiB`
+  return `${(size / 1048576).toFixed(1)} MiB`
+}
+
+// Auxiliary files still count toward the totals. Only their example order changes.
+const AUXILIARY_FILENAMES = new Set(['readme.md', 'license', 'robots.txt', 'build-info.json'])
+
+/** @param {PackageFile} file */
+function examplePriority(file) {
+  const name = posix.basename(file.name).toLowerCase()
+  if (name.endsWith('.map') || AUXILIARY_FILENAMES.has(name)) return 3
+  if (/\.min\.[^./]+$/.test(name)) return 2
+  return /\.(?:js|mjs|css)$/.test(name) || file.size >= 1048576 ? 0 : 1
+}
+
 /**
  * @param {Report} report
  * @param {readonly PackageFile[]} files
  */
 function checkContentHash(report, files) {
-  const assets = files.filter(file => /\.(?:js|css)$/i.test(file.name) && !/\.min\.(?:js|css)$/i.test(file.name))
-  if (assets.length < 2) return
-  const fingerprint = /[-._][A-Za-z0-9_-]*[0-9_-][A-Za-z0-9_-]*\.(?:js|css)$/i
-  if (assets.some(file => fingerprint.test(posix.basename(file.name)))) return
+  const candidates = files.filter(needsCacheWarning)
+  if (candidates.length === 0) return
+  const bytes = candidates.reduce((sum, file) => sum + file.size, 0)
+  const shown = candidates
+    .sort((a, b) => examplePriority(a) - examplePriority(b) || b.size - a.size
+      || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0))
+    .slice(0, 5)
+    .map(file => `${displayRef(file.name)} (${assetSize(file.size)})`)
+  const more = candidates.length - shown.length
   report.warn(
     '.',
-    `${assets.length} JS/CSS assets have no content hash in their file names; without it every update makes visitors re-download all assets. Most bundlers can enable it (Vite by default; webpack output.filename '[name].[contenthash].js')`,
+    `The local filename check found no recognizable content hash for ${candidates.length} non-HTML ` +
+      `resource${candidates.length === 1 ? '' : 's'} (${assetSize(bytes)} total), including ` +
+      `${shown.join(', ')}${more > 0 ? ` and ${more} more` : ''}. ` +
+      'For better cache reuse, fingerprint assets that can be renamed and update references at build time. ' +
+      'Check public/ files and classic scripts. Adding ?v= leaves the filename unchanged. ' +
+      'Only exclude auxiliary files from the package after confirming they are unnecessary. ' +
+      'This advisory does not block uploads or predict release results.',
   )
 }
 

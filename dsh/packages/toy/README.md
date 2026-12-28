@@ -203,6 +203,12 @@ forwarded); add anything it needs through `env`.
   delete + recreate, which this bundle does not do.
 - **Precheck is not the final authority.** Upload size limits are
   account-dependent and are not enforced locally; the server/CLI decides.
+- **Cache reuse is advisory.** A single warning lists the count, total size
+  and up to five examples of non-HTML files with no recognizable content hash
+  in their names. Source maps (`*.map`), `README.md`, `LICENSE`, `robots.txt`
+  and `build-info.json` count toward the totals but appear last in the examples.
+  This warning does not block uploads or predict actual downloads.
+  Resource diagnostics omit URL queries and fragments.
 - **Skill scope matters.** A project install (`.agents/skills`) ranks above the
   user-global one (`~/.agents/skills`); updating through the card targets the
   global scope, while `npx skills add` in a project installs the project copy.
