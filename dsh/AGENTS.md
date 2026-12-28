@@ -91,8 +91,9 @@ overlay whose `toy` config points `binary` at
   from the skill.
 - Release tags are `dsh-plugin-v<version>` and **must** equal that version; CI
   fails otherwise.
-- `engines.dsh` declares the supported DSH range (`>=0.2.1-rc.2 <0.3.0` today).
-  Do not widen it without testing that range.
+- `engines.dsh` declares the supported DSH range
+  (`>=0.2.1-rc.2 <0.5.0` today, verified against `0.4.0-rc.1`). Do not widen
+  it without testing that range.
 
 Release steps:
 

@@ -31,8 +31,9 @@ implementation, so the safety rules cannot drift between them.
 
 ## Requirements
 
-1. **dsh** `0.2.1-rc.2` or newer in the `0.2.x` line (the package's
-   `engines.dsh`; an incompatible runtime is rejected before the bundle loads).
+1. **dsh** `0.2.1-rc.2` through the `0.4.x` line (the package's `engines.dsh`
+   is `>=0.2.1-rc.2 <0.5.0`; an incompatible runtime is rejected before the
+   bundle loads).
 2. **The `toy` binary** (v0.8.1 or newer recommended; `toy upgrade` updates
    it). Feature-specific requirements: the live Toy square (`toy plaza`, on the
    consumer home) needs v0.8.1+ and shows an upgrade error on older binaries;

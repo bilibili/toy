@@ -69,7 +69,8 @@ implementation backs both, so the rules cannot drift.
 
 ### Requirements
 
-- DeepSeek Harness `0.2.1-rc.2` (see the package's `engines.dsh`)
+- DeepSeek Harness `0.2.1-rc.2` through `0.4.x` (the package's `engines.dsh` is
+  `>=0.2.1-rc.2 <0.5.0`)
 - the `toy` CLI on the host, plus a logged-in session (`toy login`); `v0.8.1+`
   is recommended (`toy upgrade`). Feature-specific requirements:
   - the live Toy square (weekly picks and official videos on the consumer

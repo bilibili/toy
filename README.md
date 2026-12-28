@@ -67,7 +67,7 @@ dsh plugin --profile web add https://github.com/bilibili/toy/releases/latest/dow
 
 | 依赖 | 版本 | 说明 |
 |---|---|---|
-| DeepSeek Harness | `0.2.1-rc.2`（`0.2.x` 线） | 插件 `engines.dsh` 声明的范围，不兼容的运行时会在加载前被拒 |
+| DeepSeek Harness | `0.2.1-rc.2`–`0.4.x` | 插件 `engines.dsh` 声明为 `>=0.2.1-rc.2 <0.5.0`，不兼容的运行时会在加载前被拒 |
 | `toy` CLI | 推荐 `v0.8.1+` | 需在主机安装，并完成 `toy login`；`toy upgrade` 升到最新。按功能的版本要求见下方说明 |
 | 登录态 | — | 面板的「登录」按钮或 `toy_account action=login` 启动 OAuth |
 | Node.js | `22.20+` | 仅 `npx skills` 安装与源码构建需要 |
