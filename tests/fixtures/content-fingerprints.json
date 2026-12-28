@@ -1,0 +1,35 @@
+{
+  "fingerprinted": [
+    "assets/index-Ct-l33m_.js",
+    "assets/index-Ct-l33m_.js.map",
+    "assets/index-CadmvlOz.js",
+    "assets/lib.03cdeabc.min.js",
+    "assets/lib.03cdeabc.min.js.map",
+    "assets/app.8fe96a2b.css",
+    "assets/app.8fe96a2b.css.map",
+    "debug/chunk.a1b2c3.map",
+    "assets/b882091bd10a6e07cd20.png",
+    "assets/logo-a1b2c3.png"
+  ],
+  "unfingerprinted": [
+    "level-1.json",
+    "intro-1080p.mp4",
+    "ui-btn-start.png",
+    "bgm_01.mp3",
+    "game-v2.js",
+    "data-20261228.json",
+    "vendor.min.js",
+    "levels/world.data",
+    "engine.pck",
+    "story.txt",
+    "guide.md",
+    "map.json",
+    "README.md.js",
+    "game.js.map",
+    "debug/STYLE.CSS.MAP",
+    "docs/ReadMe.MD",
+    "LICENSE",
+    "robots.txt",
+    "build-info.json"
+  ]
+}

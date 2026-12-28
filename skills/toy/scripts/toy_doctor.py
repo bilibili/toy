@@ -32,9 +32,7 @@ ATTR_RE = re.compile(
 )
 SRCSET_RE = re.compile(r"""\bsrcset\s*=\s*(?P<quote>["'])(?P<value>[^"']+)(?P=quote)""", re.I)
 CSS_URL_RE = re.compile(r"""url\(\s*(?P<quote>["']?)(?P<url>[^'")]+)(?P=quote)\s*\)""", re.I)
-# HTML 里 CSS 只在这两处。`url()` 是 CSS 语法，但这条正则带 re.I，拿去扫整份 HTML 会把
-# JS 的 `new URL(x)` 当成资源引用：实测两个真实单文件档共报出 37 条假 ERROR（`URL(e)`、
-# `URL(row.avatar)`），而 ERROR 会让退出码变 1，按铁律 3 挡下一个其实能发的包。
+# 只在样式块和 style 属性里查 CSS url()，避免把 JS 的 new URL(x) 当作资源引用。
 STYLE_BLOCK_RE = re.compile(r"<style\b[^>]*>(.*?)</style>", re.I | re.S)
 STYLE_ATTR_RE = re.compile(r"""\bstyle\s*=\s*(["'])(.*?)\1""", re.I | re.S)
 TITLE_RE = re.compile(r"<title[^>]*>(.*?)</title>", re.I | re.S)
@@ -48,15 +46,12 @@ SCRIPT_RE = re.compile(r"<script\b[^>]*>(.*?)</script>", re.I | re.S)
 # （307000）。所以这条是 ERROR 而不是下面那条体验 WARN —— 包传上去必定失败。
 # 平台侧上限有可能调整，报错文案里的数字才是当时的准。
 MAX_INDEX_HTML_BYTES = 1024 * 1024
-# 大文档：此量级起，整份文档的下载时间开始主导首屏，且文档无法被缓存。
-# 只报 WARN —— 包能发、审核能过，纯体验问题；且「文档小」推不出「加载快」。
-# 入口 index.html 有上面那条硬上限兜着，这条实际只对非入口文档生效。
+# 非入口大文档的加载体验提示只报 WARN，入口另按大小上限检查。
 LARGE_DOC_BYTES = 12 * 1024 * 1024
 # 内联 payload 有两种装法，都得量：
 #   ① 块体里 —— <script type="application/json">…</script>，一块就几十 MB；
 #   ② 属性值里 —— <script data="…">，单文件打包器（TurboWarp packager 的 Plain HTML）
-#      把 payload 切成成百上千个 80KB 属性块。
-# 只量①的话，实测 78.6MB 那个档只能量到 3.4%，等于什么都没定位到。
+#      把数据拆散放进多个属性，因此要统计同类属性的合计大小。
 TAG_OPEN_RE = re.compile(rb"<([a-zA-Z][-\w]*)((?:\s[^>]*)?)>")
 INLINE_CLOSE_RE = re.compile(rb"</(?:script|style)\s*>", re.I)
 ATTR_VALUE_RE = re.compile(rb"""([-\w:.]+)\s*=\s*(["'])(.*?)\2""", re.S)
@@ -70,13 +65,12 @@ MIN_DETAIL_SHARE = 0.10
 PACKER_MIN_CHUNKS = 20
 # 只取这两个属性做定位标签，且截断 —— payload 内容不出本进程。
 BLOCK_LABEL_ATTRS = ("id", "type")
-# 属性名和属性值都要截断。名字看着不像内容，但 `[-\w:.]+` 能匹配任意长的一串：
-# 实测一个 3000 字符的属性名把报告撑到 3432 字节，等于把包内容写进了报告。
+# 同时截断属性名和属性值，避免报告包含过长的原始内容。
 BLOCK_LABEL_MAX = 64
 
 # 频率限制（云存储 / 排行榜按 Toy 共享额度，超限 reject 307044）静态启发式。
 # 只报 WARN：限流不会让页面打不开，且下面全是正则近似，压缩产物里必然有误判。
-# 有意不写具体阈值——阈值不对外公开且可能调整，这里只查调用形态。
+# 只检查调用形态，具体限制以官方 SDK 文档为准。
 RATE_LIMITED_METHODS = (
     "getCloudStorage",
     "setCloudStorage",
@@ -135,9 +129,7 @@ class InlinePayload:
 class DocComposition:
     """一份 HTML 的内联 payload 构成。两个桶互斥（属性只在开标签里量，块体只在标签之间量）。
 
-    属性桶按 (标签, 属性名) 聚合而不是取最大的单个：打包器切出的块每个才 80KB，逐个看
-    谁都不显眼（实测 967 个块合计 96%，而同一份文档里一个 base64 `<img src>` 就 0.26MB，
-    取最大值会把结论报成 img）。
+    属性桶按 (标签, 属性名) 聚合，避免遗漏被打包器拆成许多小块的内联数据。
     """
 
     body_bytes: int = 0
@@ -195,13 +187,12 @@ class StaticPackage:
             for info in self._zip.infolist():
                 name = clean_zip_name(info.filename)
                 if name and not info.is_dir() and not is_excluded_posix(name):
-                    self.files.add(name)
-                    # 解压后大小才是浏览器要下的量，压缩后大小与加载体验无关。
-                    self.sizes[name] = info.file_size
                     entry = self._zip_entries.get(name)
                     # Keep exact-name lookup priority and the last duplicate entry,
-                    # while retaining the original member for normalized paths.
+                    # using the same member for both reads and uncompressed sizes.
                     if entry is None or info.filename == name or entry.filename != name:
+                        self.files.add(name)
+                        self.sizes[name] = info.file_size
                         self._zip_entries[name] = info
             return
 
@@ -486,9 +477,8 @@ def check_large_document(pkg: StaticPackage, rel: str, reporter: Reporter) -> No
     reporter.warn(
         rel,
         f"HTML document is {size / 1048576:.1f} MB{payload_detail(pkg, rel, size)}. "
-        "A document this size is downloaded in full before anything renders and cannot "
-        "be cached, so every visit pays for it. See content-checklist section 8 for the "
-        "per-tool fix; never rewrite or move the inline payload by hand.",
+        "Large inline payloads can slow loading. Separate assets can be cached independently. "
+        "See content-checklist section 8 for build and export options. Avoid editing generated HTML by hand.",
     )
 
 
@@ -514,10 +504,7 @@ def is_ignored_url(url: str) -> bool:
     )
 
 
-# 资源路径长度上界。包内文件名来自文件系统 / zip，不可能有这个量级，所以更长的
-# 「路径」只能是误命中：ATTR_RE 的 `data=` 会撞上 JS 里的 const DATA="<base64>"，
-# 一条命中吞掉整份文档（实测 17MB 单文件档报出 36MB 报告、内容整段进 stdout）。
-# 这类既报不出真问题，又把包内容写进报告，直接不当资源引用看。
+# 限制资源路径长度，避免把 JS 里的 DATA="<base64>" 当成引用并把大段数据写进报告。
 MAX_REF_LEN = 512
 
 
@@ -525,6 +512,11 @@ def clean_ref(url: str) -> str:
     url = url.strip()
     url = url.split("#", 1)[0].split("?", 1)[0]
     return urllib.parse.unquote(url)
+
+
+def display_ref(ref: str) -> str:
+    """仅用于报告。隐藏查询串和片段，包括编码的分隔符，不改变包内路径查找。"""
+    return re.split(r"[?#]|%3[fF]|%23|&(?:quest|num);", ref, maxsplit=1)[0]
 
 
 def resolve_ref(from_file: str, url: str) -> str:
@@ -552,7 +544,7 @@ def check_local_ref(
     if len(url) > MAX_REF_LEN:
         return
     if url.startswith("/"):
-        reporter.error(from_file, f"root-relative local resource is unsafe under /toy/<slug>/: {url}")
+        reporter.error(from_file, f"root-relative local resource is unsafe under /toy/<slug>/: {display_ref(url)}")
         return
     cleaned = clean_ref(url)
     # "?page=1" / "." / "./" / "./sub/" 指向当前文档或目录，不是浏览器要单独取的文件；
@@ -564,12 +556,12 @@ def check_local_ref(
     else:
         target = posixpath.normpath(posixpath.join(base_dir, cleaned)) if base_dir else posixpath.normpath(cleaned)
     if target.startswith("../") or target == "..":
-        reporter.warn(from_file, f"resource points outside package root: {url}")
+        reporter.warn(from_file, f"resource points outside package root: {display_ref(url)}")
         return
     if target in ("", "."):
         return
     if not pkg.has_file(target):
-        reporter.error(from_file, f"referenced local resource not found: {url} -> {target}")
+        reporter.error(from_file, f"referenced local resource not found: {display_ref(url)} -> {display_ref(target)}")
 
 
 def html_base(rel: str, href: str) -> tuple[str | None, bool]:
@@ -600,10 +592,7 @@ def check_html(pkg: StaticPackage, rel: str, text: str, reporter: Reporter) -> N
     if not TITLE_RE.search(text):
         reporter.warn(rel, "missing <title>; Toy title cannot be inferred from HTML")
 
-    # 页内锚点 href="#section" 自 render_mode=2「去 base」上线后已支持（浏览器在当前
-    # 内容页文档内解析 fragment、正常滚动定位），不再报错。历史上曾因旧 mode=1 注入
-    # <base href> 导致纯 # 被解析成跨域跳转而失效，去 base 后修复。
-
+    # 普通页内锚点无需处理，单独检查可能影响导航的脚本。
     for pattern in ("location.hash", "history.pushState", "history.replaceState"):
         if pattern in text:
             reporter.warn(rel, f"URL mutation may break Toy navigation or sharing: {pattern}")
@@ -618,7 +607,7 @@ def check_html(pkg: StaticPackage, rel: str, text: str, reporter: Reporter) -> N
     if base_match is not None:
         base_href = html.unescape(base_match.group(2)).strip()
         if base_href.startswith("/") and not base_href.startswith("//"):
-            reporter.error(rel, f"root-relative <base href> is unsafe under /toy/<slug>/: {base_href}")
+            reporter.error(rel, f"root-relative <base href> is unsafe under /toy/<slug>/: {display_ref(base_href)}")
         base_dir, external_base = html_base(rel, base_href)
         # base href 本身不是要取的资源，也不按它自己解析：从引用扫描里拿掉。
         markup = markup[: base_match.start()] + markup[base_match.end() :]
@@ -742,33 +731,70 @@ def check_rate_limit_handling(uses_rate_limited: bool, handles_error: bool, repo
         )
 
 
-def check_contenthash(pkg: "StaticPackage", reporter: Reporter) -> None:
-    """建议产物文件名带内容指纹，使更新时未变资源可被复用。
+def _needs_cache_warning(rel: str) -> bool:
+    if rel.lower().endswith((".html", ".htm")):
+        return False
+    path = PurePosixPath(rel)
+    stem = path.stem
+    # 例如 app.a1b2c3.js.map 的指纹在 .js.map 之前。
+    if path.suffix.lower() == ".map":
+        stem = re.sub(r"\.(?:[cm]?js|css)$", "", stem, flags=re.I)
+    return not _looks_fingerprinted(stem)
 
-    纯建议：不带指纹照样能发、能访问，只是每次更新都让访客重新下载全部资源。
-    只报一条 WARN（不按文件逐条刷），资源太少的包直接跳过——单文件 Toy、
-    小 demo 本来就没什么可复用的，提示只会变噪音。
-    """
-    assets = [
-        rel
-        for rel in pkg.js_files() + pkg.css_files()
-        if not rel.lower().endswith((".min.js", ".min.css"))
-    ]
-    # 少于 2 个资源时更新也几乎不重传，不值得提示。
-    if len(assets) < 2:
+
+# 与 DSH precheck.js 保持一致。文件名只能提供线索，无法验证内容是否随版本变化。
+def _looks_fingerprinted(stem: str) -> bool:
+    stem = re.sub(r"\.min$", "", stem, flags=re.I)
+    # 十六进制指纹可以独立作文件名。纯数字也可能是日期或资源编号。
+    token = re.search(r"(?:^|[._-])([a-fA-F0-9]{6,64})$", stem)
+    if token and not token[1].isdigit():
+        return True
+    # Vite 等工具常见的 8 位后缀可含连字符、下划线，也可能全是字母。
+    token = re.search(r"[._-]([a-zA-Z0-9_-]{8})$", stem)
+    return bool(token and re.search(r"[A-Z]", token[1]) and re.search(r"[a-z0-9]", token[1]))
+
+
+def _asset_size(size: int) -> str:
+    if size < 1024:
+        return f"{size} B"
+    unit, label = (1024, "KiB") if size < 1024 * 1024 else (1024 * 1024, "MiB")
+    # 与 JavaScript toFixed(1) 一样，恰好半格时向上取整。
+    tenths = (size * 10 + unit // 2) // unit
+    return f"{tenths / 10:.1f} {label}"
+
+
+def check_contenthash(pkg: StaticPackage, reporter: Reporter) -> None:
+    """按非 HTML 资源逐个检查文件名，汇总为一条不阻断发布的建议。"""
+    candidates = [rel for rel in pkg.files if _needs_cache_warning(rel)]
+    if not candidates:
         return
-    # 指纹判据：文件名里出现「分隔符 + 含数字或 _- 的字母数字串」。
-    # 要求必须含数字或分隔符，是为了把 components.js、application.css
-    # 这类纯单词名排除掉，只认 index-Ct-l33m_.js / app.a1b2c3.js 这种。
-    fingerprint = re.compile(r"[-._][A-Za-z0-9_-]*[0-9_-][A-Za-z0-9_-]*\.(?:js|css)$")
-    if any(fingerprint.search(PurePosixPath(rel).name) for rel in assets):
-        return
+
+    def priority(rel: str) -> tuple[int, int, str]:
+        size = pkg.size_of(rel)
+        name = PurePosixPath(rel).name.lower()
+        # 辅助文件只降低示例优先级，数量和体积仍计入合计。
+        if name.endswith(".map") or name in {"readme.md", "license", "robots.txt", "build-info.json"}:
+            rank = 3
+        elif re.search(r"\.min\.[^./]+$", name):
+            rank = 2
+        elif name.endswith((".js", ".mjs", ".css")) or size >= 1024 * 1024:
+            rank = 0
+        else:
+            rank = 1
+        return rank, -size, rel
+
+    total_bytes = sum(pkg.size_of(rel) for rel in candidates)
+    shown = sorted(candidates, key=priority)[:5]
+    examples = "、".join(f"{display_ref(rel)} ({_asset_size(pkg.size_of(rel))})" for rel in shown)
+    more = len(candidates) - len(shown)
+    suffix = f"，另有 {more} 个" if more > 0 else ""
     reporter.warn(
         ".",
-        f"{len(assets)} 个 JS/CSS 产物的文件名都不含内容指纹（形如 assets/index-Ct-l33m_.js）；"
-        "每次更新访客都要重新下载全部资源。多数构建工具默认已开启："
-        "Vite 开箱即用，webpack 配 output.filename '[name].[contenthash].js'。"
-        "仅为建议，不影响本次发布",
+        f"本地检查在 {len(candidates)} 个非 HTML 资源的文件名中未识别出内容指纹"
+        f"（合计 {_asset_size(total_bytes)}），包括 {examples}{suffix}。"
+        "为便于缓存复用，构建时可对允许改名的资源按内容命名并同步引用，尤其要检查 public/ 文件和经典脚本。"
+        "只加 ?v= 参数不会改变文件名。确认无需发布的辅助文件可在打包时排除。"
+        "这条建议不阻断发布，本地检查不代表平台发布结果。",
     )
 
 
