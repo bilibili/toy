@@ -233,7 +233,14 @@ export async function loadToyStats(
 ): Promise<StatsByToy> {
   if (!force) {
     const running = jobs.get(windowDays)
-    if (running !== undefined) return running.promise
+    if (running !== undefined) {
+      const currentScope = scopeVersion
+      const result = await running.promise
+      if (currentScope !== scopeVersion || toys.every((toy) => result.has(toy.id))) return result
+      // The catalogue changed while this window was loading. Reuse the
+      // completed feed, then ask for the Toys it did not cover.
+      return loadToyStats(ns, toys, windowDays, onProgress, false, onToy)
+    }
   }
   const myGeneration = (generation.get(windowDays) ?? 0) + 1
   generation.set(windowDays, myGeneration)
@@ -246,7 +253,7 @@ export async function loadToyStats(
     return startJob(
       windowDays,
       (async () => {
-        const filled = await fill(ns, missing, windowDays, base.data.size, toys.length, onProgress, onToy)
+        const filled = await fill(ns, missing, windowDays, toys.length - missing.length, toys.length, onProgress, onToy)
         const merged = new Map(base.data)
         for (const [id, value] of filled) merged.set(id, value)
         if (generation.get(windowDays) === myGeneration && scopeVersion === myScopeVersion) {
