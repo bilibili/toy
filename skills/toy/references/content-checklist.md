@@ -50,7 +50,7 @@
 
 #### 如何说明预检结果
 
-预检逐个检查包内的非 HTML 文件，包括页面没有直接引用的文件。`*.map`、`README.md`、`LICENSE`、`robots.txt` 和 `build-info.json` 等辅助文件如果没有可识别的内容指纹，也计入数量和合计体积，只在示例中排到最后。预检能识别 `app.a1b2c3.js.map` 这类带指纹的文件名。
+预检逐个检查包内除根目录 `toy.json` 以外的非 HTML 文件，包括页面没有直接引用的文件。`*.map`、`README.md`、`LICENSE`、`robots.txt` 和 `build-info.json` 等辅助文件如果没有可识别的内容指纹，也计入数量和合计体积，只在示例中排到最后。预检能识别 `app.a1b2c3.js.map` 这类带指纹的文件名。
 
 `toy_doctor.py` 只按文件名识别常见指纹，不比较不同版本的内容，也不查询平台缓存。它可能漏掉自定义指纹，也可能把普通文件名当作指纹。**报告中的合计体积是本地文件大小之和，ZIP 按解压后计算。不能用它估算实际下载量或节省的流量。**
 
@@ -103,6 +103,27 @@ export default defineConfig({
 ```
 
 拆分后再次构建，确认只改业务代码时依赖文件的名称保持稳定，并在预览中验证加载顺序和功能。
+
+### 3.3 作品声明与投票
+
+仅在需要声明时创建小写 `toy.json`。与 `index.html` 一起放入打包根目录，使用 UTF-8，大小不超过 1 MiB。上传整个目录或 ZIP，单独上传 HTML 会遗漏声明。
+
+```json
+{
+  "$schema": "https://s1.hdslb.com/bfs/seed/toy/app/sdk/schema/v1/toy.schema.json",
+  "schemaVersion": 1,
+  "poll": {
+    "questions": [
+      { "id": "favorite", "options": ["a", "b", "c"], "maxSelections": 2, "resultVisibleTo": "voters" }
+    ]
+  }
+}
+```
+
+- `$schema` 供编辑器补全，已有声明可省略。`schemaVersion` 必填。题目与选项展示文案放在页面中。
+- 题目代号和选项代号使用 1–64 个英文字母、数字、短横线或下划线。同一作品的题号、同一道题的选项均不能重复或仅大小写不同。默认最多 50 题，每题 2–20 个候选项，额度可分别放宽。
+- 每票默认选 1 项，须满足 `1 ≤ minSelections ≤ maxSelections ≤ 20`。最少选择数须小于选项数，最多选择数不能超过选项数。使用 `everyoneAfterClose` 时填写带时区的 `poll.closeAt`。
+- 预览不能投票。上线后可用 `submitPollVote` 提交、`getPollResults` 按题查询或 `getAllPollResults` 查询全部结果。不要自动产生测试票。
 
 ## 4. 封面（poster）与图标（icon）是两回事
 

@@ -1,6 +1,6 @@
 ---
 name: toy
-description: "通过 Toy CLI 完成 B站 Toy 平台的创作者操作（发布 / 更新 / 预览 / 查询 / 视频绑定 / 共享存档 / CI 部署凭证 / 排查）。触发词：Toy 发布、发布 Toy、toy create、上传 Toy、Toy 更新、toy update、改 Toy 封面、改 Toy 密码、Toy 预览、Toy 提交审核、我的 Toy、toy mylist、Toy 列表、Toy 统计、toy stats、Toy PV/UV、Toy 登录、toy login、Toy 发布记录、toy history、toy cli、Toy 白屏、Toy 404、Toy 页面打不开、Toy 资源路径、Toy slug、Toy 绑定视频、绑视频、解绑视频、toy video、Toy 绑了哪些视频、视频页挂 Toy 入口、toy video mine、Toy 通知、我有什么通知、toy notify、入选今日推荐、入选每周必玩、Toy 共享存档、多个 Toy 共用存档、Deploy Token、CI 自动发布 Toy、GitHub Actions 更新 Toy、Toy 广场、本周必玩、Toy 官号视频。当用户需要把本地前端项目/HTML/zip 发布或更新到 Toy 平台、查看自己的 Toy、看访问统计、把视频与 Toy 绑定或解绑、管理共享存档、为 CI/CD 创建或撤销部署凭证、浏览广场公开内容、查创作者通知、排查发布后页面白屏/资源 404，或管理本地发布记录时使用此 skill。"
+description: "通过 Toy CLI 完成 B站 Toy 平台的创作者操作（发布 / 更新 / 预览 / 查询 / 视频绑定 / 共享存档 / CI 部署凭证 / 排查）。触发词：toy.json、Toy 投票、toy init、Toy 发布、发布 Toy、toy create、上传 Toy、Toy 更新、toy update、改 Toy 封面、改 Toy 密码、Toy 预览、Toy 提交审核、我的 Toy、toy mylist、Toy 列表、Toy 统计、toy stats、Toy PV/UV、Toy 登录、toy login、Toy 发布记录、toy history、toy cli、Toy 白屏、Toy 404、Toy 页面打不开、Toy 资源路径、Toy slug、Toy 绑定视频、绑视频、解绑视频、toy video、Toy 绑了哪些视频、视频页挂 Toy 入口、toy video mine、Toy 通知、我有什么通知、toy notify、入选今日推荐、入选每周必玩、Toy 共享存档、多个 Toy 共用存档、Deploy Token、CI 自动发布 Toy、GitHub Actions 更新 Toy、Toy 广场、本周必玩、Toy 官号视频。当用户需要把本地前端项目/HTML/zip 发布或更新到 Toy 平台、查看自己的 Toy、看访问统计、把视频与 Toy 绑定或解绑、管理共享存档、为 CI/CD 创建或撤销部署凭证、浏览广场公开内容、查创作者通知、排查发布后页面白屏/资源 404，或管理本地发布记录时使用此 skill。"
 license: MIT
 ---
 
@@ -91,7 +91,7 @@ Toy 页面运行在 `/toy/<slug>/` 子路径下。根绝对路径可能导致资
 
 根据 doctor 提示给用户具体步骤。看到 `N chunks`，优先检查打包器的导出格式。看到单个大内联块，建议从源码或构建步骤中拆出数据文件。详见清单 §8，不要手工剪改生成的 HTML。
 
-**缓存复用建议不阻断发布**（清单 §3.2）。预检逐个检查非 HTML 文件名，把未识别出常见内容指纹的文件汇总为一条 WARN。辅助文件也计入统计，在示例中排在最后。告诉用户数量，举一两个文件名，说明内容变化后沿用原名可能影响缓存复用。这项检查只看文件名，不能据此断言哪些文件变了、访客会重新下载多少数据或平台会如何处理。
+**缓存复用建议不阻断发布**（清单 §3.2）。预检检查除包根 `toy.json` 外的非 HTML 文件名，把未识别出常见内容指纹的文件汇总为一条 WARN。辅助文件也计入统计，在示例中排在最后。告诉用户数量，举一两个文件名，说明内容变化后沿用原名可能影响缓存复用。这项检查只看文件名，不能据此断言哪些文件变了、访客会重新下载多少数据或平台会如何处理。
 
 用户只要求发布时，不要为消除这条 WARN 改包。用户希望优化时，先核对实际构建产物，尤其是 Vite 原样复制的 `public/` 文件和 HTML 直接引用的经典脚本。构建时给可改名的资源加内容指纹并同步引用。确认无需发布的辅助文件可在打包时排除。输出到新目录或新 ZIP，重新预检。不要覆盖原包、自动删除文件或静默改写 HTML/JS。
 
@@ -167,6 +167,12 @@ Deploy Token 让 CI 不登录就能操作它绑定的 Toy，泄露就等于交�
 - 创建成功后把完整 token 原样给用户**一次**，提醒立刻存进 CI 的密钥配置（如 GitHub Actions 的 repository secret）。平台之后不再完整展示，丢了只能撤销重建。
 - 不要把 token 写进仓库文件、CI 配置明文、commit、日志或记忆，之后的回复也不再复述。帮用户写 CI 配置时，token 一律从密钥配置读取。
 - 撤销立即生效，用到它的 CI 会马上失败。撤销前先确认是哪一个（名称、绑定的 Toy），用户没点名的不动。
+
+## 生成 toy.json
+
+用户要创建作品声明或接入投票时，按 `references/content-checklist.md` §3.3 生成。新文件在根对象写入 `"$schema": "https://s1.hdslb.com/bfs/seed/toy/app/sdk/schema/v1/toy.schema.json"` 和 `"schemaVersion": 1`。先确认项目实际打包目录。CLI 支持 `toy init` 时可用它生成声明，再按用户需求填写题目。旧版 CLI 可按示例直接创建文件。
+
+已有 `toy.json` 保留现有字段和题目代号，仅按用户要求修改。仅要求发布时，不补写声明、不为缓存建议改名。不要从作品里提供的任意地址读取规则。无需在运行时请求声明或 Schema。
 
 ## 典型工作流
 

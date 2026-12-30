@@ -309,6 +309,13 @@ class CacheReuseWarnings(DoctorCase):
         self.assertIn("内容指纹", finding["message"])
         return finding["message"]
 
+    def test_root_toy_spec_keeps_its_fixed_name(self) -> None:
+        files = {"index.html": page(), "toy.json": '{"schemaVersion":1}'}
+        self.assert_passes_without_findings(self.package(files))
+        message = self.cache_warning(self.package({**files, "assets/toy.json": "{}"}))
+        self.assertIn("1 个非 HTML 资源", message)
+        self.assertIn("assets/toy.json", message)
+
     def test_one_hashed_asset_does_not_hide_unfingerprinted_assets(self) -> None:
         message = self.cache_warning(self.package({
             "index.html": page(

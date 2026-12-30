@@ -86,7 +86,7 @@ dsh plugin --profile web add https://github.com/bilibili/toy/releases/latest/dow
 |---|---|
 | [`SKILL.md`](skills/toy/SKILL.md) | 技能定义 + 铁律、工作流、错误处理 |
 | `references/installation.md` | CLI 安装与登录指引 |
-| `references/content-checklist.md` | Toy 包内容预检清单（白屏陷阱、HTML 体积限制等） |
+| `references/content-checklist.md` | Toy 包内容预检清单（含 toy.json 的编辑器补全、投票示例和 HTML 体积限制） |
 | `references/error-codes.md` | CLI 错误码与应对方式 |
 | `scripts/toy_doctor.py` | 零依赖静态预检脚本，一键跑清单 |
 

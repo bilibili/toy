@@ -732,7 +732,8 @@ def check_rate_limit_handling(uses_rate_limited: bool, handles_error: bool, repo
 
 
 def _needs_cache_warning(rel: str) -> bool:
-    if rel.lower().endswith((".html", ".htm")):
+    # 包根声明由平台单独归档，不能为缓存复用改名。子目录同名文件是普通资源。
+    if rel == "toy.json" or rel.lower().endswith((".html", ".htm")):
         return False
     path = PurePosixPath(rel)
     stem = path.stem
